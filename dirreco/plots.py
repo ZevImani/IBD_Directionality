@@ -63,6 +63,28 @@ def _has(s, col):
     return col in s and s[col].notna().any()
 
 
+_CRLB = None
+
+
+def _crlb_bound(p, readout):
+    """(Theta bound, label) for pitch p and a method's readout, from results/crlb/crlb.csv
+    (python -m dirreco.fisher): the cell-hop CRLB for the discrete readout where the pool resolves
+    it (>= 50 mm), else the continuous CRLB, which also bounds cell readout (binning only loses
+    information), just more loosely. (nan, None) if the pitch is not tabulated."""
+    global _CRLB
+    if _CRLB is None:
+        import pandas as pd
+        from .data import REPO
+        path = REPO / "results" / "crlb" / "crlb.csv"
+        _CRLB = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["pitch_mm"])
+    r = _CRLB[np.isclose(_CRLB["pitch_mm"].astype(float), float(p))]
+    if r.empty:
+        return np.nan, None
+    if readout == "discrete" and np.isfinite(r["crlb_disc"].iloc[0]):
+        return float(r["crlb_disc"].iloc[0]), "cell-hop CRLB"
+    return float(r["crlb_cont"].iloc[0]), "continuous CRLB"
+
+
 def _pitch_legend(ax, pitches, extra=(), **kw):
     h = [Line2D([], [], color=pcolor(p), lw=2, label=plabel(p)) for p in pitches] + list(extra)
     ax.legend(handles=h, fontsize=8.5, **kw)
@@ -72,12 +94,17 @@ def _pitch_legend(ax, pitches, extra=(), **kw):
 @figure("capacity")
 def capacity(run, methods=None, ref="centroid_disc", x="N"):
     """sigma_theta vs N_usable (x='N') or vs total exposure (x='n_total'); one panel per
-    method, reference method dotted, per-pitch Theta0 bound dashed."""
+    method, reference method dotted, dashed: the per-pitch CRLB of the method's readout
+    (_crlb_bound; theta0 where the pitch has no CRLB, the legacy constant for legacy tables).
+    Only the first theta_true is shown."""
     s = run.summary
     if (s["sweep_var"] == x).any():
         s = s[s["sweep_var"] == x]
     s = s[s["theta_true"] == s["theta_true"].iloc[0]]
     ms = _methods(s, methods, exclude=(ref,))
+    engine_run = _has(s, "theta0")
+    readout = {m: _method_style(run, m)[1] for m in ms} if engine_run else {}
+    bound_labels = set()
     ncol = min(4, len(ms))
     nrow = int(np.ceil(len(ms) / ncol))
     fig, axes = plt.subplots(nrow, ncol, figsize=(5.6 * ncol, 4.8 * nrow), sharex=True, sharey=True, squeeze=False)
@@ -93,9 +120,12 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
             r = s[(s.pitch_mm == p) & (s.method == ref)].sort_values(x)
             if ref and not r.empty:
                 ax.plot(r[x], r["sigma"], "s:", color=c, ms=3.5, lw=1.2, alpha=0.8)
-            if _has(sub, "theta0"):
-                n_use = sub["N"]
-                ax.plot(sub[x], sub["theta0"] / np.sqrt(n_use), "--", color=c, lw=1, alpha=0.7)
+            if engine_run:
+                cb, lab = _crlb_bound(p, readout[m])
+                if not np.isfinite(cb):
+                    cb, lab = sub["theta0"], r"$\Theta_{0,\rm cut}$"
+                bound_labels.add(lab)
+                ax.plot(sub[x], cb / np.sqrt(sub["N"]), "--", color=c, lw=1, alpha=0.7)
         if not _has(s, "theta0") and x == "N":
             xs = np.logspace(np.log10(s[x].min()), np.log10(s[x].max()), 50)
             ax.plot(xs, LEGACY_THETA0 / np.sqrt(xs), "k--", lw=1.2)
@@ -104,7 +134,7 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
                xlabel=r"usable events $N$" if x == "N" else r"total events $n_{\rm total} = N/\epsilon$")
     for row in axes:
         row[0].set_ylabel(r"$\sigma_\theta$ [deg]")
-    bound = (r"$\Theta_{0,\rm cut}/\sqrt{N}$ (per pitch)" if _has(s, "theta0")
+    bound = (" / ".join(sorted(bound_labels)) + r" $/\sqrt{N}$ (per pitch, method's readout)" if engine_run
              else rf"$\Theta_0 = {LEGACY_THETA0}$ (legacy constant)")
     extra = [Line2D([], [], color="k", marker="o", lw=1.8, label="method"),
              Line2D([], [], color="k", marker="s", ls=":", ms=3.5, lw=1.2, label=f"{ref} (ref)"),
@@ -185,6 +215,7 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
+    Grey lines: the CRLB of each readout shown (solid cell-hop, dotted continuous; _crlb_bound).
     Colour = method family, solid = detector-cell readout, dashed = exact displacements.
     Methods whose ratio falls outside ratio_range are named in the ratio panel instead of plotted."""
     import pandas as pd
@@ -204,6 +235,13 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
                               for m, v in _paired_sigmas(g, ms, ref, n_boot, rng).items()])
         theta0 = run.summary.loc[run.summary.pitch_mm == p, "theta0"].median() \
             if _has(run.summary, "theta0") else None
+        bounds = {}                                   # label -> Theta bound, one per readout shown
+        for ro in dict.fromkeys(r for _, r in styles.values()):
+            cb, lab = _crlb_bound(p, ro)
+            if np.isfinite(cb):
+                bounds[lab] = cb
+        if not bounds and theta0 is not None and np.isfinite(theta0):
+            bounds[r"$\Theta_{0,\rm cut}$"] = theta0
         off_scale, theta_span = [], []
         for m in ms:
             d = stats[stats.method == m].sort_values("N")
@@ -228,15 +266,15 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
             else:
                 off_scale.append((m, (d["sigma"] * sq).min(), (d["sigma"] * sq).max(),
                                   d["ratio"].min(), d["ratio"].max()))
-        if theta0 is not None and np.isfinite(theta0):
-            Ns = np.array(sorted(tp["N"].unique()), float)
-            row[0].plot(Ns, theta0 / np.sqrt(Ns), color="#52514e", ls=":", lw=1.2,
-                        label=r"$\Theta_{0,\rm cut}/\sqrt{N}$")
-            row[1].axhline(theta0, color="#52514e", ls=":", lw=1.2, label=r"$\Theta_{0,\rm cut}$")
+        Ns = np.array(sorted(tp["N"].unique()), float)
+        for lab, cb in bounds.items():
+            ls = "-" if lab.startswith("cell") else ":"
+            row[0].plot(Ns, cb / np.sqrt(Ns), color="#52514e", ls=ls, lw=1.2, label=lab + r" $/\sqrt{N}$")
+            row[1].axhline(cb, color="#52514e", ls=ls, lw=1.2, label=lab)
         row[2].axhline(1.0, color="#52514e", lw=1.2)
         row[2].set_ylim(*ratio_range)
         if theta_span:
-            a, b = min(theta_span), max(theta_span + ([theta0] if theta0 is not None else []))
+            a, b = min(theta_span + list(bounds.values())), max(theta_span + list(bounds.values()))
             row[1].set_ylim(a - 0.08 * (b - a), b + 0.08 * (b - a))
         for m, t_lo, t_hi, r_lo, r_hi in off_scale:
             for ax, txt in ((row[1], f"{t_lo:.0f}-{t_hi:.0f}"), (row[2], f"{r_lo:.2f}-{r_hi:.2f}")):
@@ -328,7 +366,8 @@ def angle(run, methods=None, n_boot=1000):
 
 @figure("scaling")
 def scaling(run, methods=None, ref="centroid_disc"):
-    """(a) sigma_theta vs occupancy rho = N/G^2; (b) Theta = sigma sqrt(N) vs rho."""
+    """(a) sigma_theta vs occupancy rho = N/G^2; (b) Theta = sigma sqrt(N) vs rho, with the
+    per-pitch CRLB of ref's readout (_crlb_bound; theta0 where none). First theta_true only."""
     s = run.summary
     s = s[s["theta_true"] == s["theta_true"].iloc[0]]
     ms = _methods(s, methods)
@@ -346,7 +385,9 @@ def scaling(run, methods=None, ref="centroid_disc"):
             a1.plot(sub["rho"], sub["sigma"], marker=mk, ls=ls, color=pcolor(p), ms=4.5, lw=1.5)
             a2.plot(sub["rho"], sub["Theta"], marker=mk, ls=ls, color=pcolor(p), ms=4.5, lw=1.2, alpha=0.9)
         if _has(s[s.pitch_mm == p], "theta0"):
-            a2.axhline(s[s.pitch_mm == p]["theta0"].iloc[0], color=pcolor(p), lw=1, alpha=0.6)
+            cb, _ = _crlb_bound(p, _method_style(run, ref)[1] if ref else "continuous")
+            cb = cb if np.isfinite(cb) else s[s.pitch_mm == p]["theta0"].iloc[0]
+            a2.axhline(cb, color=pcolor(p), lw=1, alpha=0.6)
     if not _has(s, "theta0"):
         a2.axhline(LEGACY_THETA0, color="k", lw=1.2)
     for ax in (a1, a2):
@@ -355,7 +396,8 @@ def scaling(run, methods=None, ref="centroid_disc"):
     a1.axhline(1.0, color="gray", ls=":", lw=1.2)
     a1.set(ylabel=r"$\sigma_\theta$ [deg]", title=r"(a) resolution vs occupancy")
     a2.set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg$\sqrt{\rm events}$]",
-           title=r"(b) normalised resolution (lines: $\Theta_0$)")
+           title=r"(b) normalised resolution (lines: CRLB)" if _has(s, "theta0")
+           else r"(b) normalised resolution (line: $\Theta_0$)")
     extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=m)
              for m in ms]
     h = [Line2D([], [], color=pcolor(p), lw=2, label=plabel(p)) for p in _pitches(s)] + extra

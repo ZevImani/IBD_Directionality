@@ -21,6 +21,13 @@ output mean and std exactly, with no sampling noise.
                            s * asinh(sigma_start / s). Analytic: guarded DDIM gives 1.08-1.19x; the
                            unguarded cosine sampler gives 3.6x (S=1000) and 6.5x (S=500).
                            The exact-bias test alone cannot see this: its predictor has no error.
+  test_ancestral           The ancestral DDPM sampler (sample.py --ddim-steps 0), through DDPM's own
+                           register_schedule / q_posterior / p_mean_variance. Each step's mean is affine
+                           in x_t and its noise additive, so the output mean and std propagate exactly.
+                           Exact predictor: mean and std match the truth. Constant eps error: the output
+                           response starting at t=999 is within 1.5x of starting at t=998. A single
+                           t=999 step multiplies eps errors by 31.6 (vs posterior std 1.0), but the
+                           998 noisy steps after it wash that out: measured 1.01x (2026-11-26).
 
 Each cliff test also runs the sampler with the guard switched off (min_alpha_cumprod=0). If the schedule
 has a cliff, that control must fail, which shows the test can detect it.
@@ -35,6 +42,7 @@ from omegaconf import OmegaConf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ldm.models.diffusion.ddim import DDIMSampler  # noqa: E402
 from ldm.models.diffusion.plms import PLMSSampler  # noqa: E402
+from ldm.models.diffusion.ddpm import DDPM  # noqa: E402
 from ldm.modules.diffusionmodules.util import make_beta_schedule, make_ddim_timesteps  # noqa: E402
 
 CFG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "ibd-ddpm.yaml")
@@ -69,6 +77,42 @@ class GaussianToy:
     def apply_model(self, x, t, c):
         a = self.alphas_cumprod[t].to(x.dtype)[:, None]
         return (1 - a).sqrt() * (x - a.sqrt() * M) / (a * S ** 2 + 1 - a) + self.delta
+
+
+class AncestralToy(torch.nn.Module):
+    """DDPM's own schedule buffers and posterior code with the exact Gaussian eps-predictor (+ delta)."""
+    predict_start_from_noise = DDPM.predict_start_from_noise
+    q_posterior = DDPM.q_posterior
+    p_mean_variance = DDPM.p_mean_variance
+
+    def __init__(self, delta=0.0):
+        super().__init__()
+        self.v_posterior, self.parameterization, self.delta = 0.0, "eps", delta
+        DDPM.register_schedule(self, beta_schedule=P.get("beta_schedule", "linear"), timesteps=T,
+                               linear_start=P.get("linear_start", 1e-4), linear_end=P.get("linear_end", 2e-2),
+                               cosine_s=P.get("cosine_s", 8e-3))
+        self.toy = GaussianToy(delta)
+
+    def print_me(self, *a, **k):
+        pass
+
+    def model(self, x, t):
+        return self.toy.apply_model(x, t, None)
+
+
+def ancestral_moments(delta=0.0, first_t=T - 1):
+    """Exact output (mean, std) per axis of DDPM.p_sample_loop's chain started at first_t from N(0, 1):
+    x_{t-1} = mu(x_t) + sigma_t z with mu affine, so mean and variance propagate exactly."""
+    toy = AncestralToy(delta)
+    m, v = 0.0, 1.0
+    x = torch.tensor([[0.0], [1.0]], dtype=torch.float64)
+    with torch.no_grad():
+        for t in range(first_t, -1, -1):
+            mu, _, logv = toy.p_mean_variance(x, torch.full((2,), t, dtype=torch.long), clip_denoised=False)
+            mu = mu[:, 0].double().numpy()
+            a = mu[1] - mu[0]
+            m, v = mu[0] + a * m, a * a * v + (0.0 if t == 0 else float(np.exp(logv[0, 0].double())))
+    return m, np.sqrt(v)
 
 
 def ddim_affine(n_steps, delta=0.0, guard=1e-6):
@@ -128,6 +172,18 @@ def test_error_amplification(delta=1e-3):
             a, t0 = amp(n, 0)
             print(f"  control, guard off: DDIM-{n} (first t={t0}): {a:.2f}x (must exceed the limit)")
             assert a > MAX_AMPLIFICATION, "control: the test no longer sees the amplification"
+
+
+def test_ancestral(delta=1e-3):
+    m, s = ancestral_moments()
+    dmean, dstd = (m - M) * SCALE_MM, s / S - 1
+    print(f"  ancestral T={T}: mean {dmean:+.4f} mm (tol 0.05), std {100 * dstd:+.3f}% (tol 0.4%)")
+    assert abs(dmean) <= 0.05 and abs(dstd) <= 0.004, "ancestral: exact-denoiser bias too large"
+    resp = {ft: (ancestral_moments(delta, ft)[0] - ancestral_moments(0.0, ft)[0]) / delta for ft in (T - 1, T - 2)}
+    r = resp[T - 1] / resp[T - 2]
+    print(f"  ancestral error response: from t={T - 1} {resp[T - 1]:.3f}, from t={T - 2} {resp[T - 2]:.3f}"
+          f" -> {r:.3f}x (limit {MAX_AMPLIFICATION})")
+    assert 1 / MAX_AMPLIFICATION <= r <= MAX_AMPLIFICATION, f"ancestral: the t={T - 1} step amplifies eps errors {r:.1f}x"
 
 
 if __name__ == "__main__":

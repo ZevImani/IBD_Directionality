@@ -82,7 +82,7 @@ measured 200× slower. To give a single process more threads, export `OMP_NUM_TH
 | `dirreco/results.py` | Summary statistics; readers for runs and legacy tables |
 | `dirreco/plots.py` | Every figure, each a function of a run |
 | `dataset/` | `fid_vertices.npy`, `fid_captures.npy` (MC truth, mm; `captures[3:]` ↔ `vertices[:]`). Not in git; see [Setup](#setup) |
-| `results/studies/<name>/` | One folder per study, replaced on rerun: `plots/*.png`, and `logs/` with `config.yaml` (resolved), `trials.csv` (every estimate; local only, not in git), `summary.csv` (σ, bias, Θ, η per grid point) and `run.log` (all output, with start/end time, host and Slurm job id). Runs with CLI overrides go to `<name>_custom` (ignored by git) or `<name>_<tag>`. |
+| `results/studies/<name>/` | One folder per study, replaced on rerun (only after the config passes a check: methods build, data files exist, the CNN holdout holds; otherwise `run.py` exits and leaves the old folder): `plots/*.png`, and `logs/` with `config.yaml` (resolved), `trials.csv` (every estimate; local only, not in git), `summary.csv` (σ, bias, Θ, η per grid point) and `run.log` (all output, with start/end time, host and Slurm job id). Runs with CLI overrides go to `<name>_custom` (ignored by git) or `<name>_<tag>`. |
 | `results/slurm_logs/` | Slurm job output (`<job name>-<job id>.out`, not in git). Not read by any code; useful when a job fails before Python starts |
 | `results/legacy_tables/` | Max's original `.txt` tables (read-only inputs for `plot.py legacy:*`) |
 | `results/plots/` | Data-only figures (`plot.py data --figure hits`), and `legacy_*/` figures from the legacy tables (not in git) |

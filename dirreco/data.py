@@ -64,11 +64,24 @@ class Events:
         return Events(*out)
 
 
-def load_events(vertices=None, captures=None, capture_offset=None, max_events=None):
-    """Load the paired MC pool. Paths are relative to the repo root unless absolute."""
+def _pool_paths(vertices, captures, capture_offset):
     vertices = REPO / (vertices or DEFAULT_DATA["vertices"])
     captures = REPO / (captures or DEFAULT_DATA["captures"])
     off = DEFAULT_DATA["capture_offset"] if capture_offset is None else capture_offset
+    return vertices, captures, off
+
+
+def pool_size(vertices=None, captures=None, capture_offset=None, max_events=None):
+    """Number of events load_events() would return, from the .npy headers only (no data read).
+    Raises FileNotFoundError if a file is missing."""
+    vertices, captures, off = _pool_paths(vertices, captures, capture_offset)
+    n = min(len(np.load(vertices, mmap_mode="r")), len(np.load(captures, mmap_mode="r")) - off)
+    return min(n, int(max_events)) if max_events else n
+
+
+def load_events(vertices=None, captures=None, capture_offset=None, max_events=None):
+    """Load the paired MC pool. Paths are relative to the repo root unless absolute."""
+    vertices, captures, off = _pool_paths(vertices, captures, capture_offset)
     v = np.load(vertices)
     c = np.load(captures)
     n = min(len(v), len(c) - off)

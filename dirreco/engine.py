@@ -22,7 +22,7 @@ import pandas as pd
 import yaml
 
 from . import augment as aug
-from .data import Geometry, load_events, theta0
+from .data import Geometry, load_events, pool_size, theta0
 from .methods import build
 from .methods.template import ScanMethod
 
@@ -191,6 +191,17 @@ def _init_worker():
 
 
 # ----------------------------------------------------------------------------- driver
+def preflight(cfg):
+    """Cheap checks before anything is written or deleted: every method builds, the data
+    files exist, and each method accepts the pool (Method.check_pool). Raises on failure."""
+    methods = {label: build(label, spec) for label, spec in cfg["methods"].items()}
+    n = pool_size(**(cfg.get("data") or {}))
+    for label, m in methods.items():
+        m.check_pool(label, n, cfg.get("data"))
+    expand_augments(cfg.get("augment"))
+    return methods
+
+
 def run(cfg, out_dir, jobs=1):
     """Run a resolved config: writes config.yaml and trials.csv (or landscape.csv)
     into out_dir/logs/ and prints timestamped progress, including when and where it ran

@@ -95,6 +95,10 @@ def main():
     tag = a.tag or ("custom" if overridden else None)
     name = cfg["name"] + (f"_{tag}" if tag else "")
     out = results.STUDIES_DIR / name
+    try:
+        engine.preflight(cfg)        # a bad config must not delete the previous run's results
+    except Exception as e:
+        sys.exit(f"Config check failed, {out} left untouched: {type(e).__name__}: {e}")
     if out.exists():
         shutil.rmtree(out)
     (out / "logs").mkdir(parents=True)

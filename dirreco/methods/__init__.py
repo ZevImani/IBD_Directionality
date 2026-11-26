@@ -63,6 +63,10 @@ class Method:
             return False
         return True
 
+    def check_pool(self, label, n_events, data):
+        """Called once before the run with the study's pool size and `data:` config; raise if
+        this method must not run on that pool (e.g. it was trained on part of it)."""
+
     def estimate(self, meas, ref, geom):
         raise NotImplementedError
 

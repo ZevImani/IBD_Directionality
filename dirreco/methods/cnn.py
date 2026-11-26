@@ -9,7 +9,9 @@ centroid, the CNN needs no reference sample: the theta = 0 template is learned f
 training pool instead of being estimated from N reference events.
 
 IMPORTANT: train/eval separation. The network was trained on events with index >= its
---holdout (default 2,000,000), so a study using it must set `data: {max_events: <holdout>}`.
+--holdout (default 2,000,000), so a study using it must set `data: {max_events: <holdout>}`;
+the run stops at start-up otherwise (check_pool). Grid points with N outside the training range
+(n_min..n_max, 30..10000 so far) are skipped, like pitches without a model.
 
 Options: device (cuda | cpu, default cuda if available), plus the common max_N/min_pitch/max_grid.
 The model is built lazily in the worker, so CUDA is never initialised before the engine forks.
@@ -40,7 +42,23 @@ class CNN(Method):
             self._ckpts[pitch] = ck
 
     def applicable(self, N, geom):
-        return super().applicable(N, geom) and float(geom.pitch) in self._ckpts
+        """Only pitches with a model, and only N inside the range the model was trained on."""
+        ck = self._ckpts.get(float(geom.pitch))
+        if ck is None or not super().applicable(N, geom):
+            return False
+        a = ck["args"]
+        return a.get("n_min", 0) <= N <= a.get("n_max", float("inf"))
+
+    def check_pool(self, label, n_events, data):
+        """Train/eval separation: on the real MC pool the study may only use events below the
+        holdout every checkpoint was trained above. A custom pool (`data.vertices` set, e.g.
+        generated events via run.py --data) was never trained on and is not checked."""
+        if (data or {}).get("vertices"):
+            return
+        hold = min(int(ck["args"].get("holdout", 0)) for ck in self._ckpts.values())
+        if n_events > hold:
+            raise ValueError(f"'{label}': the study pool has {n_events:,} events, but the CNN was "
+                             f"trained on events >= {hold:,}. Set data: {{max_events: {hold}}}.")
 
     def _model(self, pitch):
         if pitch not in self._models:

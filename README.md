@@ -118,7 +118,7 @@ Because the per-trial estimates are stored, new figures of merit don't require a
 | `emd_sliced_kr` | `scan`, `refine`, `n_proj`, `lam` (mm), `bin_width` (mm), `device` | **New.** Sliced unbalanced W1 (`suw1`): exact 1D KR per direction via the max-plus DP (torch, GPU) |
 | `mmd` | `scan`, `refine`, `kernel` (energy\|gaussian\|laplacian), `blur` (mm) | **New.** Kernel-distance baselines (geomloss); not optimal transport |
 | `image_l2` | `scan`, `refine` | L2 between histograms, with the measurement rotated as an image |
-| `cnn` | `checkpoint` (path or list, one per pitch), `device` | **New.** ResNet trained by `cnn/train.py`; no reference sample. Needs `data: {max_events: 2000000}` (train/eval split) |
+| `cnn` | `checkpoint` (path or list, one per pitch), `device` | **New.** ResNet trained by `cnn/train.py`; no reference sample. Needs `data: {max_events: 2000000}` (train/eval split; enforced at start-up). Skips pitches without a model and N outside the training range (30–10⁴) |
 
 The scan options work like this:
 

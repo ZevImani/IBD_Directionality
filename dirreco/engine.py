@@ -213,6 +213,8 @@ def run(cfg, out_dir, jobs=1):
     _POOL = load_events(**(cfg.get("data") or {}))
     _CFG = cfg
     _METHODS = {label: build(label, spec) for label, spec in cfg["methods"].items()}
+    for label, m in _METHODS.items():
+        m.check_pool(label, len(_POOL), cfg.get("data"))
     _AUGS = expand_augments(cfg.get("augment"))
     tasks = make_tasks(cfg, len(_AUGS))
     log(f"{len(_POOL):,} events | {len(tasks)} grid points x K={cfg['sweep']['K']} | "

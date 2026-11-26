@@ -7,7 +7,8 @@
 #   sbatch cnn/submit_train.sh --pitch 150                        # ~15 min
 #   sbatch -t 0-08:00 cnn/submit_train.sh --pitch 5               # ResNet50 81x81: ~5 h, ~60 GB GPU (est.)
 #   sbatch -t 0-02:00 cnn/submit_train.sh --pitch 5 --arch resnet18   # ~1-3 h, 11 GB GPU
-#   sbatch cnn/submit_train.sh --resume cnn/checkpoints/resnet50_p50_continuous/last.pt
+#   sbatch cnn/submit_train.sh --resume cnn/checkpoints/p50_e60/last.pt
+# Name runs p<pitch>_<cont|disc> with --name (the default <arch>_p<pitch>_<representation> is unused).
 #
 # Measured with cnn/benchmark.py on an A100 MIG 3g.20gb slice (42 of 108 SMs) on 2026-11-16,
 # log in cnn/logs/benchmark_mig3g.log. Training step = data generation (on GPU, ~2 ms) + model:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Plot a training log: loss, and CNN rms error relative to the centroid per validation N.
 
-    python cnn/plot_loss.py cnn/checkpoints/resnet50_p50_continuous     # -> <dir>/training.png
+    python cnn/plot_loss.py cnn/checkpoints/p50_e60     # -> <dir>/training.png
 """
 import sys
 from pathlib import Path

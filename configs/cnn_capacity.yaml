@@ -1,13 +1,15 @@
-# CNN vs centroid / FND: sigma_theta vs N, focused on small N. Train the model(s) first, e.g.
-#   sbatch cnn/submit_train.sh --pitch 50
-#   sbatch cnn/submit_train.sh --pitch 5
+# CNN vs centroid / FND: sigma_theta vs N, focused on small N, at 150 / 50 / 5 mm.
+# The 50 mm models exist (p50_e60, p50_disc). Train the others first (commands in cnn/README.md):
+#   p5_cont   (5 mm, continuous; at 5 mm the cell-hop readout equals the continuous one, so no p5_disc)
+#   p150_cont, p150_disc
 # then   python run.py configs/cnn_capacity.yaml --jobs 1   (on a GPU node; the CNN runs on cuda if present)
+# Every listed checkpoint must exist: the cnn method loads them all at start-up.
 # The CNN trained on events [holdout, end); this study must only draw from [0, holdout).
 name: cnn_capacity
 seed: 3
 data: {max_events: 2000000}       # == --holdout used in cnn/train.py
 sweep:
-  pitch_mm: [50, 5]
+  pitch_mm: [150, 50, 5]
   N: [30, 100, 300, 1000, 3000, 10000]
   theta_true: [0, 37]             # the capacity plot shows the first; 37 checks off-axis angles
   K: 200
@@ -15,10 +17,17 @@ methods:
   centroid_cont: {type: centroid, discrete: false}
   centroid_disc: {type: centroid, discrete: true}
   fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic}
-  cnn:
+  cnn_cont:
     type: cnn
     checkpoint:
-      - cnn/checkpoints/resnet50_p50_continuous/best.pt
-      - cnn/checkpoints/resnet50_p5_continuous/best.pt
+      - cnn/checkpoints/p150_cont/best.pt
+      - cnn/checkpoints/p50_e60/best.pt
+      - cnn/checkpoints/p5_cont/best.pt
+  cnn_disc:
+    type: cnn
+    checkpoint:
+      - cnn/checkpoints/p150_disc/best.pt
+      - cnn/checkpoints/p50_disc/best.pt
 plots:
-  - {figure: capacity, methods: [fnd_parab, cnn], ref: centroid_disc}
+  - {figure: capacity, name: capacity_cont, methods: [cnn_cont], ref: centroid_cont}
+  - {figure: capacity, name: capacity_disc, methods: [fnd_parab, cnn_disc], ref: centroid_disc}

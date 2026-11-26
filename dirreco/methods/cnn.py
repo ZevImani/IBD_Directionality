@@ -1,7 +1,7 @@
 """CNN regression of the direction (models trained with cnn/train.py).
 
-    cnn: {type: cnn, checkpoint: cnn/checkpoints/resnet50_p50_continuous/best.pt}
-    cnn: {type: cnn, checkpoint: [cnn/checkpoints/a/best.pt, cnn/checkpoints/b/best.pt]}
+    cnn: {type: cnn, checkpoint: cnn/checkpoints/p50_e60/best.pt}
+    cnn: {type: cnn, checkpoint: [cnn/checkpoints/p150_cont/best.pt, cnn/checkpoints/p50_e60/best.pt]}
 
 Each checkpoint is trained for one pitch (and representation); with several, the one whose
 pitch matches the grid point is used and pitches without a model are skipped. Like the

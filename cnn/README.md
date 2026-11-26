@@ -115,13 +115,27 @@ ratio 1.03; 60 epochs reached 1.02.
 ## Usage (from the repo root)
 
 ```bash
-sbatch cnn/submit_train.sh --pitch 50                           # one model per pitch (~30 min)
-sbatch -t 0-08:00 cnn/submit_train.sh --pitch 5                 # 81x81 images: ~5 h, ~60 GB GPU
-sbatch cnn/submit_train.sh --resume cnn/checkpoints/resnet50_p50_continuous/last.pt
+sbatch cnn/submit_train.sh --pitch 150 --name p150_cont                                  # one model per pitch
+sbatch cnn/submit_train.sh --pitch 150 --representation discrete --name p150_disc
+sbatch -t 0-08:00 cnn/submit_train.sh --pitch 5 --name p5_cont  # 81x81 images: ~5 h, ~60 GB GPU (est.)
+sbatch cnn/submit_train.sh --resume cnn/checkpoints/p50_e60/last.pt
 
-python cnn/plot_loss.py cnn/checkpoints/resnet50_p50_continuous # -> training.png
+python cnn/plot_loss.py cnn/checkpoints/p50_e60                 # -> training.png
 python run.py configs/cnn_capacity.yaml --jobs 1                # CNN vs centroid / FND
 ```
+
+Always pass `--name p<pitch>_<cont|disc>`. Without it, `train.py` uses `<arch>_p<pitch>_<representation>`, which no config refers to.
+
+### Checkpoints (`cnn/checkpoints/`, untracked, ~550 MB each)
+
+| Name | Pitch | Readout | Epochs | Used by |
+|---|---|---|---|---|
+| `p50_e60` | 50 mm | continuous | 60 | `cnn_p50_check`, `cnn_angle`, `cnn_capacity` |
+| `p50_disc` | 50 mm | discrete (cell hops) | 60 | `cnn_p50_check`, `cnn_angle`, `cnn_capacity` |
+| `p50_e20` | 50 mm | continuous | 20 | nothing (the earlier 20-epoch run) |
+| `p5_cont`, `p150_cont`, `p150_disc` | 5 / 150 mm | as named | — | `cnn_capacity`; **not trained yet** (planned 2026-11-26) |
+
+All were trained with N ∈ [30, 10⁴] and holdout 2,000,000.
 
 Run `python -m cnn.train -h` for all options:
 

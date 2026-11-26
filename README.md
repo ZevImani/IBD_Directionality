@@ -215,7 +215,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `cnn_angle` | — (new; CNN vs centroid over θ_true = 0–45° at 50 mm, same samples at every angle; results in `cnn/README.md`) | angle, methods |
 | `emd_crlb` | — (new; EMD vs centroid vs CRLB, like for like: continuous and cell-hop readout, split-half and 20N templates, full-circle scan, K = 200, θ_true 0 and 30°; `sbatch slurm/emd_crlb.sh`) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
 | `paper_main` | — (new; headline study: centroid ×2, `fnd_parab`, `emd_sliced` split-half and 20N template, continuous and cell-hop (≥ 50 mm), `emd_exact` N ≤ 1k; pitch 1–150 mm (7 values), N = 100–10⁴, θ_true 0 and 30°, K = 200, full-circle searches; `sbatch slurm/paper_main.sh`; **not run yet**) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
-| `cnn_capacity` | — (new; 50 + 5 mm; **not run yet**: the 5 mm model isn't trained, and the checkpoint paths need updating) | capacity |
+| `cnn_capacity` | — (new; CNN cont/disc vs centroids/FND at 150, 50, 5 mm; **not run yet**: needs the `p5_cont`, `p150_cont`, `p150_disc` models, see `cnn/README.md`) | capacity_cont, capacity_disc |
 | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
 | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
 | — | `compute_crlb_and_parabolic_v1_0` | now the `theta0` column of every run |

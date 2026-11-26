@@ -5,7 +5,8 @@
 0. emd_sliced (numpy and torch paths) equals the old per-angle-sort loss, on and off the
    1-deg direction grid, for n_proj 32 and 36, mean and max.
 1. emd_sliced large-template path: c = 1 equals the equal-size numpy path; c = 5 equals
-   brute-force 1D W1 (scipy) averaged over the same directions.
+   brute-force 1D W1 (scipy) averaged over the same directions; with ref_mult 20 and zoom, the
+   reference sort cached across the scan stages (_sorted_ref) gives the identical estimate.
 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
 3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom.
 4. Seconds per estimate for each emd_crlb method at the grid's largest N.
@@ -16,7 +17,7 @@ import numpy as np
 
 from .data import Geometry, load_events
 from .methods import build
-from .methods.emd import HopLattice, _directions
+from .methods.emd import EMDSliced, HopLattice, _directions
 
 
 def _ok(cond, msg):
@@ -76,6 +77,15 @@ def check_sliced_large_ref(ev, rng):
                              for t, d in zip(A, dirs)]))
     want = np.array(want)
     ok &= _ok(np.allclose(got, want, rtol=1e-9, atol=1e-9), f"c=5 == scipy brute force (max diff {np.abs(got - want).max():.2e} mm)")
+    spec = {"type": "emd_sliced", "scan": [-180, 175, 5], "zoom": [5, 1], "ref_mult": 20}
+    cached, fresh = build("c", spec), build("f", spec)
+    fresh._sorted_ref = lambda xr, yr, r, a, dev, f64: EMDSliced._sorted_ref(fresh, xr, yr, object(), a, dev, f64)
+    d = []
+    for _ in range(3):
+        idx = rng.choice(len(ev), 21 * n, replace=False)
+        meas, ref = ev.take(idx[:n]).rotated(10.0), ev.take(idx[n:])
+        d.append(cached.estimate(meas, ref, None) - fresh.estimate(meas, ref, None))
+    ok &= _ok(np.max(np.abs(d)) == 0.0, f"c=20 + zoom: cached reference sort == rebuilt each stage (max diff {np.max(np.abs(d)):.1e} deg)")
     return ok
 
 

@@ -345,7 +345,7 @@ class EMDSliced(PointCloudScan):
             return _lattice_sliced_w1(lat, lat.templates(-self.phis), self.n_proj, self.reduce)
         x, y, xr, yr = self.clouds(meas, ref, geom)
         if len(x) != len(xr):
-            return self._loss_large_ref(x, y, xr, yr)
+            return self._loss_large_ref(x, y, xr, yr, ref)
         a_deg, base, inv, flip = _meas_directions(self.n_proj, self.phis)
         a = np.radians(a_deg)
         P_ref = np.sort(np.cos(a)[:, None] * xr + np.sin(a)[:, None] * yr, axis=1)      # (L, n)
@@ -362,12 +362,35 @@ class EMDSliced(PointCloudScan):
                 w1[fj, lj] = np.abs(S[inv[fj, lj] - i] - Q2[flip[fj, lj].astype(np.intp), lj]).mean(axis=1)
         return w1.mean(axis=1) if self.reduce == "mean" else w1.max(axis=1)
 
-    def _loss_large_ref(self, x, y, xr, yr):
+    def estimate(self, meas, ref, geom, losses=None):
+        try:
+            return super().estimate(meas, ref, geom, losses)
+        finally:
+            self._qcache = None                     # the cached template sort lives for one estimate
+
+    def _sorted_ref(self, xr, yr, ref, a, dev, f64):
+        """Sorted reference projections Q (L, R) and their prefix sums Sq (L, R+1). They depend only
+        on the reference and the n_proj slice directions, not on the scan angles, so the coarse scan
+        and every zoom stage of one estimate share them: cached on the `ref` object itself (held, so
+        `is` cannot match a recycled id) and the device."""
+        import torch
+        c = getattr(self, "_qcache", None)
+        if c is not None and c[0] is ref and c[1] == str(dev):
+            return c[2], c[3]
+        L = len(a)
+        Q = torch.sort(torch.cos(a)[:, None] * torch.tensor(xr, **f64)
+                       + torch.sin(a)[:, None] * torch.tensor(yr, **f64), dim=1).values    # (L, R)
+        Sq = torch.cat([torch.zeros(L, 1, **f64), torch.cumsum(Q, dim=1)], dim=1)       # (L, R+1)
+        self._qcache = (ref, str(dev), Q, Sq)
+        return Q, Sq
+
+    def _loss_large_ref(self, x, y, xr, yr, ref=None):
         """Exact 1D W1 per direction for R = c*n reference points (torch; GPU if available).
         The monotone coupling sends sorted measurement point i to the sorted reference block
         [i*c, (i+1)*c); its cost sum_j |p_i - q_j| comes from prefix sums of q and one
         searchsorted of p_i, so the cost is O(n log R) per direction, not O(R).
-        Measurement sorts are shared across the scan as in loss()."""
+        Measurement sorts are shared across the scan as in loss(); the reference sort is shared
+        across the coarse scan and zoom stages of one estimate (_sorted_ref)."""
         import torch
         n, R = len(x), len(xr)
         if R % n:
@@ -379,9 +402,10 @@ class EMDSliced(PointCloudScan):
         L = len(a_deg)
         a = torch.tensor(np.radians(a_deg), **f64)
         X = torch.tensor(np.column_stack([x, y]), **f64)
-        Q = torch.sort(torch.cos(a)[:, None] * torch.tensor(xr, **f64)
-                       + torch.sin(a)[:, None] * torch.tensor(yr, **f64), dim=1).values    # (L, R)
-        Sq = torch.cat([torch.zeros(L, 1, **f64), torch.cumsum(Q, dim=1)], dim=1)       # (L, R+1)
+        if ref is None:                                         # no cache key: build fresh
+            self._qcache = None
+            ref = object()
+        Q, Sq = self._sorted_ref(xr, yr, ref, a, dev, f64)
         lo = torch.arange(n, device=dev) * c
         hi = lo + c
         w1 = torch.empty(inv.shape, **f64)                                              # (phi, slice)

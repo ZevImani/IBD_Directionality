@@ -1,0 +1,43 @@
+# Headline study (Paper C): the final method shortlist on the same samples, so every comparison
+# is paired. Feeds the efficiency-vs-pitch figure (eta = (CRLB/Theta)^2 at fixed N, both readouts)
+# and the capacity figures. Paper-quality: K = 200, full-circle searches only (no window on the truth).
+#   python run.py configs/paper_main.yaml --jobs 24        (CPU only)
+#   sbatch slurm/paper_main.sh
+#
+# Method choices (decided 2026-11-26 from emd_crlb, README open issue 8):
+#   - EMD headline: emd_sliced with a 20N template (ref_mult: 20), continuous and cell-hop; it
+#     reaches the CRLB like the centroid. Split-half emd_sliced is the two-sample reference
+#     (eta ~ 1/2). emd_exact is the small-N cross-check (continuous, N <= 1000).
+#   - n_proj 32, as in emd_crlb, so the two runs are the same estimator (36 would be ~2x faster
+#     but a slightly different estimator; README EMD notes).
+#   - Cell-hop EMD from 50 mm up only: the cell-hop CRLB is resolved by the pool only there.
+#   - FND keeps the full 1-deg circle scan (zoom is validated for emd_sliced only). At 1 and 5 mm
+#     FND has a known sigma floor (README open issue 6); its numbers there are a finding, not a bug.
+#   - CNN: not here. It needs data.max_events = 2M (its train/eval holdout), which would cap
+#     every method's pool and skip the 20N template at coarse pitch. It gets its own study once
+#     the 5 and 150 mm models exist (configs/cnn_capacity.yaml).
+# seed 12: unused by any other study.
+name: paper_main
+seed: 12
+sweep:
+  pitch_mm: [150, 100, 50, 25, 10, 5, 1]
+  N: [100, 300, 1000, 3000, 10000]
+  theta_true: [0, 30]          # 0 = beam along a lattice axis; 30 = generic orientation
+  same_samples: true           # identical K draws at both angles: angle effects are paired
+  K: 200
+methods:
+  centroid_cont:       {type: centroid, discrete: false}
+  centroid_disc:       {type: centroid, discrete: true}
+  fnd_parab:           {type: fnd, scan: [-180, 179, 1], refine: parabolic}
+  # continuous readout
+  emd_sliced:          {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic}
+  emd_sliced_t20:      {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  emd_exact:           {type: emd_exact, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, max_N: 1000}
+  # cell-hop readout (forward-modelled template)
+  emd_sliced_disc:     {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50}
+  emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
+plots:
+  - {figure: crlb, name: crlb_th0, theta: 0}
+  - {figure: crlb, name: crlb_th30, theta: 30}
+  - {figure: capacity, name: capacity_cont, methods: [fnd_parab, emd_sliced, emd_sliced_t20, emd_exact], ref: centroid_cont}
+  - {figure: capacity, name: capacity_disc, methods: [fnd_parab, emd_sliced_disc, emd_sliced_disc_t20], ref: centroid_disc}

@@ -23,7 +23,7 @@ import pandas as pd
 import yaml
 
 from . import augment as aug
-from .data import Geometry, load_events, pool_size, theta0
+from .data import Geometry, load_events, pool_size, theta0_disp
 from .methods import build
 from .methods.template import ScanMethod
 
@@ -105,7 +105,7 @@ def _usable(ai, geom):
         meas, ref = _pools(ai)
         m_ok = np.flatnonzero(geom.usable_mask(meas))
         r_ok = m_ok if ref is meas else np.flatnonzero(geom.usable_mask(ref))
-        _CACHE[key] = (m_ok, r_ok, len(m_ok) / len(meas), theta0(meas.take(m_ok)))
+        _CACHE[key] = (m_ok, r_ok, len(m_ok) / len(meas), theta0_disp(meas.disp[m_ok]))
     return _CACHE[key]
 
 
@@ -223,6 +223,7 @@ def run(cfg, out_dir, jobs=1):
         f" numpy {np.__version__} | {' '.join(sys.argv)}")
     log(f"Loading events ({cfg.get('data') or 'default dataset'}) ...")
     _POOL = load_events(**(cfg.get("data") or {}))
+    _POOL.disp                     # computed once here, so forked workers share it instead of each copying
     _CFG = cfg
     _METHODS = {label: build(label, spec) for label, spec in cfg["methods"].items()}
     for label, m in _METHODS.items():

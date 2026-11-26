@@ -96,7 +96,11 @@ def theta0(events):
     Assumes the beam is along +x (unrotated pool). This is the reference the README
     calls Theta_0,cut; it is NOT a true Cramer-Rao bound.
     """
-    d = events.disp
+    return theta0_disp(events.disp)
+
+
+def theta0_disp(d):
+    """theta0 from an (n, 2+) displacement array (no Events copy needed)."""
     return float(np.degrees(np.std(d[:, 1]) / np.mean(d[:, 0])))
 
 

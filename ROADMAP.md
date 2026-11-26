@@ -12,7 +12,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 
 ## Running / waiting on
 - Nothing running as of 2026-11-26. **Ready for the user to submit** (commands in `slurm/paper_main.sh`, `cnn/README.md` and `ldm/submit_eval.sh`; sizing in `slurm/README.md`):
-  1. On an interactive node: the `paper_main` K = 2 timing run, `selftest_emd` and smoke (see Verification owed). After that, resize `slurm/paper_main.sh` and `sbatch` it.
+  1. `sbatch slurm/paper_main.sh`. It was timed on 2026-11-26 (job 63819397): 39.7 min expected on 28 cores, 0:51 requested.
   2. CNN: a 2-minute `cnn.benchmark` for 5 mm on an A100, then `p150_cont` and `p150_disc` (0:40 each), then `p5_cont` (provisional 6:30).
   3. LDM: ancestral regeneration, `N=2000000 SAMPLE_ARGS="--ddim-steps 0 --seed 1" bash ldm/submit_eval.sh logs/2026-11-17T00-25-22_ibd-ddpm/checkpoints/epoch=000137.ckpt e137_ddpm`. The checkpoint path is relative to `ldm/`.
 
@@ -77,9 +77,11 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - Is K = 200 enough for `paper_main`'s headline efficiency figure (σ_err ≈ 5% in Θ, ±10% in η per point)? K = 500 would cost about 2.5× the compute.
 
 ## Verification owed (compute node)
-- [ ] `python -m dirreco.selftest_emd | tee results/selftest_emd.log`. It covers check 0 (sort sharing, `32ad77f`) and the new check 1 (cached template sort, `f183298`, bit-identical on synthetic data on the login node), and its timings give the N = 10k speed-up.
-- [ ] `python run.py configs/smoke.yaml --jobs 4`, then diff `summary.csv` against the previous smoke run. Covers `e29216e` (theta0 without copies; bit-identical on synthetic), `c70ea5d` (CNN gating) and `927e697` (preflight).
-- [ ] `python run.py configs/paper_main.yaml --K 2 --jobs 1 --tag timing`, then resize `slurm/paper_main.sh` (rule in its header).
+- [x] `selftest_emd`: ALL PASS (2026-11-26, job 63819397, `354e6f9`), including check 1's cached template sort (difference exactly 0). `emd_sliced_t20` at N = 10k now takes 4.3 s per estimate.
+- [x] Smoke without the geomloss methods (Sinkhorn ×3, `mmd_energy`), 1 core, job 63819397: all 12 methods run, and θ_true = 30° is recovered with the right sign. `theta0` matches `crlb.csv`.
+- [ ] Full smoke including the geomloss methods on a GPU node. Nothing this pass touched them, so this is low priority. The CNN gating (`c70ea5d`) is exercised by the first `cnn_capacity` run.
+- [x] `paper_main` K = 2 timing: 430 s on one core. The model held, and `slurm/paper_main.sh` is no longer provisional.
+- [ ] `seff` on the first `paper_main` job: its memory (28G) is still modelled.
 
 ## Housekeeping
 - [x] First `/emd-manage audit` pass (2026-11-26): dirreco, cnn, ldm and pipeline. Fixes applied in commits `be1bb4b`–`e29216e`.

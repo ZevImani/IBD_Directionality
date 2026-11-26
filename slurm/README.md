@@ -16,7 +16,7 @@ The 2026-11-16 model:
 | `reproduce_gpu.sh` | landscape, emd_compare | 4.5 GPU-h on a MIG slice + 0.6 CPU-h | 1.94 h, 4.1 GB | iaifi_gpu, 1 A100, 4 cores, 5 GB, 2 h 20 min |
 | `reproduce_gpu.sh`, 4-GPU variant | same | same | 43 min | `--gres=gpu:4 -c 5 --mem=7G -t 00:52:00 --export=ALL,JOBS=4` |
 | `emd_crlb.sh` | emd_crlb | 13.3 CPU-h measured (K = 2 one-core run predicted 11.1: load factor 1.2) | **40.8 min, 18.5 GiB measured** (24 workers, old code; new code modelled 37 min) | sapphire, 24 cores, 24 GB, 51 min |
-| `paper_main.sh` | paper_main (**provisional**: resize after the K = 2 timing run in its header) | 15.7 CPU-h modelled from emd_crlb's measured tasks + full-circle FND | 40.5 min, 22 GiB modelled on 28 workers | sapphire, 28 cores, 28 GB, 51 min |
+| `paper_main.sh` | paper_main (timed 2026-11-26: K = 2 run 430 s on one core, job 63819397) | 14.3 CPU-h (K = 2 run x 100 x 1.2) | 39.7 min on 28 workers; 22 GiB modelled | sapphire, 28 cores, 28 GB, 51 min |
 | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
 
 **Measured on the first full runs (2026-11-16/17, `seff`):**

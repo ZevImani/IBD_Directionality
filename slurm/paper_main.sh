@@ -4,8 +4,15 @@
 # Submit from the repo root:
 #   sbatch slurm/paper_main.sh
 #
-# *** PROVISIONAL: resize after the K = 2 timing run. *** The request is a MODEL, not a measurement.
-#   Timing run (interactive CPU node, ~8-10 min modelled, e.g. salloc -p test -c 2 --mem=4G -t 0:30:00):
+# TIMED 2026-11-26 (interactive job 63819397, 1 core, holy8a Sapphire Rapids, code at 354e6f9):
+#   K = 2 run of the full grid: 429.7 s (modelled 8-10 min). Worst task per N at K = 2: N = 1k 15.0 s
+#   (emd_exact), 10k 11.6 s, 3k 3.4 s, 300 1.8 s, 100 0.8 s; FND at 1 mm is not a tail.
+#   x 100 (K) x 1.2 (load) -> N = 1k 1800 s, 10k 1670 s, 3k 490 s, 300 216 s; 14.3 CPU-h in total.
+#   28 workers: 14 x 10k + 14 x 3k start at once; the N = 1k tasks follow the 3k ones
+#   -> 490 + 1800 = 2290 s = 38.2 min (+ 1.5 min load/plots) = 39.7 min x 1.25 = 50 min. 0:51 kept.
+#   The model below predicted 39 + 1.5 min; it is kept for the per-method reasoning.
+#   Memory is still modelled (the K = 2 run had one worker); check seff after the first run.
+#   To re-time after a code change (interactive CPU node):
 #     python run.py configs/paper_main.yaml --K 2 --jobs 1 --tag timing
 #   Scale its run.log to K = 200 on this job: per-task seconds x 100 (K) x 1.2 (load factor: emd_crlb's
 #   K = 2 one-core run, 400 s, predicted 11.1 CPU-h; its K = 200 run on 24 workers summed 13.3 CPU-h).

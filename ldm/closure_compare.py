@@ -6,7 +6,7 @@
 
 Prints, per pitch / N / method, sigma_gen / sigma_real (+- error, pull) for each generated run,
 the pool-level theta0 ratios and sum pull^2 per run, and draws one panel per (method, pitch) with
-every run's ratio vs N. Ratios and pulls are computed exactly as in ldm/closure.py.
+every run's ratio vs N. ratios() is shared with ldm/closure.py.
 
 Different generated runs draw their trials independently (a pool that lost a few events gives a
 different random draw), so the difference between two runs' ratios at one grid point has an
@@ -27,11 +27,33 @@ COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 MARKERS = ["o", "s", "D", "^"]
 
 
+REF_FREE = ("centroid", "cnn")   # method types with no reference sample: they see the pool's mean direction
+
+
+def _pool_n(run):
+    from dirreco.data import pool_size
+    return pool_size(**(run.config.get("data") or {}))
+
+
 def ratios(real, gen):
+    """Merge two runs per grid point (suffixes _r, _g) and add:
+    ratio, ratio_err, pull     sigma_gen / sigma_real, its error and (ratio - 1) / error;
+    dbias, dbias_err, dpull    bias_gen - bias_real. Each fixed pool has its own direction offset,
+                               rms Theta / sqrt(eff * n_pool), which a reference-free method
+                               (centroid, CNN) sees at every N; template methods cancel it. So for
+                               those the error adds both pools' offsets to the trial terms sigma/sqrt(K)."""
     m = real.summary.merge(gen.summary, on=KEYS, suffixes=("_r", "_g"))
     m["ratio"] = m["sigma_g"] / m["sigma_r"]
     m["ratio_err"] = m["ratio"] * np.hypot(m["sigma_err_r"] / m["sigma_r"], m["sigma_err_g"] / m["sigma_g"])
     m["pull"] = (m["ratio"] - 1) / m["ratio_err"]
+    var = m["sigma_r"] ** 2 / m["K_r"] + m["sigma_g"] ** 2 / m["K_g"]
+    types = {k: dict(v or {}).get("type", k) for k, v in real.config.get("methods", {}).items()}
+    ref_free = m["method"].map(lambda k: types.get(k, k) in REF_FREE)
+    n_r, n_g = _pool_n(real), _pool_n(gen)
+    pool = (m["sigma_r"] ** 2 * m["N"] / (m["eff_r"] * n_r) + m["sigma_g"] ** 2 * m["N"] / (m["eff_g"] * n_g))
+    m["dbias"] = m["bias_g"] - m["bias_r"]
+    m["dbias_err"] = np.sqrt(var + np.where(ref_free, pool, 0.0))
+    m["dpull"] = m["dbias"] / m["dbias_err"]
     return m.set_index(KEYS).sort_index()
 
 

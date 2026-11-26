@@ -50,14 +50,14 @@ Not in git, so regenerate it if you need it:
 conda activate ldm
 export LD_LIBRARY_PATH=$CONDA_PREFIX/lib       # required: system libstdc++ is too old for matplotlib/PIL
 
-python run.py configs/smoke.yaml --jobs 4      # ~30 s, every method, sanity check
+python run.py configs/smoke.yaml --jobs 4      # ~30 s, every method, sanity check (a check, not a study: not in the Studies table)
 python run.py configs/scaling.yaml --jobs 16   # a full study -> results/studies/scaling/
 python plot.py scaling                         # re-plot the latest scaling run
 python plot.py legacy:capacity_exposure        # plot Max's original tables with the same code
 ```
 
 `run.py` overrides: `--K`, `--pitch 50,5`, `--N 1000,5000`, `--n-total ...`, `--methods a,b`,
-`--seed`, `--jobs`, `--tag`, and `--data DIR`, which runs the study on `DIR/vertices.npy` + `DIR/captures.npy` (paired 1:1, e.g. generated events from `ldm/sample.py`). Results don't depend on `--jobs`, because each grid point has its own seed.
+`--seed`, `--jobs`, `--tag`, `--no-plot` (skip figures), and `--data DIR`, which runs the study on `DIR/vertices.npy` + `DIR/captures.npy` (paired 1:1, e.g. generated events from `ldm/sample.py`). Results don't depend on `--jobs`, because each grid point has its own seed.
 On the cluster:
 
 - `sbatch slurm/reproduce_cpu.sh` runs every CPU study and makes its figures (sapphire, 16 cores, 19 GB, 19 min).

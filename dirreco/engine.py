@@ -1,8 +1,9 @@
 """Sweep engine: data -> (augment, cut, split-half sample) -> methods -> trials.csv.
 
 For every grid point (augmentation x pitch x N-or-n_total x theta_true) it runs K trials.
-Each trial draws 2N disjoint usable events: N form the reference (theta = 0) and N form
-the measurement, which is rotated CCW by theta_true (equivalently: the detector bins are
+Each trial draws N + R disjoint usable events, R = N x the largest ref_mult among the methods
+(R = N by default): R form the reference (theta = 0; a method with a smaller ref_mult uses the
+first of them) and N form the measurement, which is rotated CCW by theta_true (equivalently: the detector bins are
 rotated by -theta_true before binning). With sweep.same_samples: true the same K draws are
 reused for every theta_true, so any angle is obtained from the same data. Every method then returns an
 estimate. One CSV row is written per (grid point, trial, method). Nothing is

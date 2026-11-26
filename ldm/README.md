@@ -125,7 +125,9 @@ Pick checkpoints on these, not only on the loss.
 | `ldm/models/diffusion/event_ddpm.py` | `EventDDPM(DDPM)`: vector inputs, `sample_events()`, per-epoch generation metrics and plots |
 | `ldm/ibd_metrics.py` | θ₀, usable cut, centroid angle, marginal comparison figure |
 | `main.py` | Training entry point (Lightning); `--resume <run dir or ckpt>` |
-| `sample.py`, `evaluate.py`, `closure.py` | Generate; test vs held-out real; compare a study run on real vs generated |
+| `sample.py`, `evaluate.py`, `closure.py` | Generate; test vs held-out real; compare a study run on real vs generated (σ ratio, and gen − real bias with each pool's own direction error) |
+| `closure_compare.py` | Several generated closure runs against one real run, side by side; its `ratios()` is shared with `closure.py` |
+| `cut_outliers.py`, `submit_cut_closure.sh` | Copy a sample without events beyond the real pool's max \|r\| (or `--cut`); rerun `evaluate.py` + the closure on it (one CPU job) |
 | `test_sampler.py` | No-network sampler tests (~10 s, CPU): no DDIM step with ᾱ ratio > 10; exact-denoiser bias per step count; ε-error amplification ≤ 1.5× continuous time; the same exact-bias and amplification checks for the ancestral sampler, through DDPM's own posterior code. Uses the schedule in `configs/ibd-ddpm.yaml`; `submit_eval.sh` runs it first |
 | `submit_eval.sh` | `bash submit_eval.sh <ckpt> <name>`: sample + `evaluate.py` (GPU), then the closure test (CPU), chained, with email |
 | `submit_train.sh`, `submit_sample.sh` | Slurm wrappers (iaifi_gpu). Their headers give the costs measured on an A100 MIG slice: training 63 s/epoch + 62 s per validation (5.2 h for 200 epochs); sampling 2.2 ms/event at 1000 DDIM steps |

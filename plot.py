@@ -8,7 +8,7 @@
     python plot.py data --figure hits              # figures that only need the dataset
 
 Legacy keys: capacity_exposure scaling emd_sparsity phase_space dense_kink smearing fnd_refine angle_sweep
-Figures: capacity exposure methods scaling smearing phase3d full360 pair landscape hits
+Figures: capacity exposure methods angle scaling crlb smearing phase3d full360 pair landscape hits
 """
 import argparse
 from pathlib import Path

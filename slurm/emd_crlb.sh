@@ -4,26 +4,33 @@
 #   sbatch slurm/emd_crlb.sh
 #   python -m dirreco.selftest_emd     # optional first, on an interactive node: checks + timings
 #
-# Requests = ~1.25 x the modelled expectation (timings: gpu_test node, one core, 2026-11-25):
-#   Compute: ~11 CPU-h for 50 tasks (5 pitches x 5 N x 2 angles) at K = 200. Per-estimate cost
-#     at N = 10k: emd_sliced_t20 6.3 s (torch CPU), emd_sliced 1.7 s, *_disc_t20 0.7 s each;
-#     at N = 1k: emd_exact 6.6 s (continuous POT, max_N 1000) -- ~4 CPU-h of the total.
-#     Check: a K = 2 run of the full grid took 400 s on one core -> 11.1 CPU-h at K = 200.
-#   Wall: 33 min expected on 24 workers (engine task order simulated from the K = 2 run; the
-#     longest single task, N = 10k at 50 mm, is ~32 min, so more cores don't help) + ~2 min
-#     load/plots -> 35 min -> 45 min on sapphire; 1:00 requested so the job also fits on
-#     shared's older Cascade Lake cores (-p sapphire,shared: whichever starts first; sapphire
-#     queued too long on 2026-11-25). 16 workers would take ~52 min.
-#   These timings predate the shared-sort emd_sliced (2026-11-26): emd_sliced is now ~3.5x faster
-#     at n_proj 32 and emd_sliced_t20 ~1.3x (see README EMD notes), so this request is generous.
-#     The K = 200 run on 2026-11-26 (old code, 24 workers) took 40.0 min, N = 10k tasks 33-38 min.
-#   Memory: summed PSS measured with 4 workers on the heaviest tasks (N = 10k, ref 200k):
-#     4.0 GB = 0.75 GB main + 0.82 GB per worker -> 0.75 + 24 x 0.82 = 20.4 GB -> 25 GB.
+# Requests = 1.25 x MEASURED (2026-11-26, interactive job 63795499 step 1: K = 200, 24 workers, Sapphire
+#   Rapids node holy8a24401, code from before the shared-sort emd_sliced):
+#   Time: step elapsed 40.8 min (run 40.0 min + load/plots) x 1.25 = 51 min.
+#     The tail is the N = 1k tasks (emd_exact, 1735-1919 s each). The engine orders tasks by N only, so
+#     with 24 workers 6 of them wait for the N = 3k tasks (542-683 s). Simulating that schedule on the
+#     measured task times gives 40.0 min, matching the run.
+#     The new code only speeds up emd_sliced: 3.5x, and emd_sliced_t20 1.3x (README EMD notes). The model
+#     is 36.7 min on 24 workers; emd_exact is unchanged, so most of the tail stays. Not re-measured,
+#     so the request stays on the measured 40.8 min.
+#     With 30 workers every N >= 1k task starts at once: 32 min modelled, so
+#     sbatch -c 30 --mem=29G -t 00:42:00 slurm/emd_crlb.sh  (memory (0.7 + 30 x 0.74) x 1.25 = 28.6 GiB).
+#     Measured on Sapphire Rapids only; shared's Cascade Lake cores were never timed. If the job lands
+#     there it may run out of time (pass -p sapphire, or -t 01:05:00).
+#   Memory: MaxRSS 18.5 GiB (19,362,148 KiB) x 1.25 = 23.1 -> 24G. The earlier model was 0.75 GB main
+#     + 0.82 GB per worker (summed PSS, 4 workers) = 20.4 GB.
+#   Compute: 13.3 CPU-h (sum of run.log task seconds). The K = 2 one-core run (400 s, job 63595732)
+#     predicted 11.1, so the load factor at 24 workers is 1.2.
+#   Per-estimate cost (gpu_test, one core, 2026-11-25) at N = 10k: emd_sliced_t20 6.3 s (torch CPU),
+#     emd_sliced 1.7 s, *_disc_t20 0.7 s each; at N = 1k: emd_exact 6.6 s (continuous POT, max_N 1000).
 #SBATCH -J emd_crlb
-#SBATCH -p sapphire,shared
+# Partition: sapphire only (2026-11-26). The request is from Sapphire Rapids timings and run.py has no resume,
+#   so a timeout on shared's untimed Cascade Lake cores loses the run. If sapphire queues long:
+#   sbatch -p sapphire,shared -t 01:05:00 ...
+#SBATCH -p sapphire
 #SBATCH -c 24
-#SBATCH --mem=25G
-#SBATCH -t 01:00:00
+#SBATCH --mem=24G
+#SBATCH -t 00:51:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 # Mail goes to the address on your cluster account; add --mail-user=<address> on the sbatch line to override.

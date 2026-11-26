@@ -1,6 +1,8 @@
 # Cluster runs: sizing notes
 
-The resource requests in the two submit scripts come from measured timings and memory (2026-11-16):
+The first resource requests (`reproduce_cpu.sh`, `reproduce_gpu.sh`) came from a cost model built on measured timings and memory (2026-11-16). Scripts with a measured run have since been resized to about 1.25× that measurement (2026-11-26). Each script's header gives the source of every number in its request.
+
+The 2026-11-16 model:
 
 - **Timings:** one estimate of every method at the expensive grid points of each config, on job 61267943 (`gpu_test`: an A100 MIG 3g.20gb slice and 1 core).
 - **Totals:** those timings were summed over every config's real task grid, using the engine's own task expansion, and counting shared loss curves once.
@@ -10,11 +12,12 @@ The resource requests in the two submit scripts come from measured timings and m
 
 | Script | Studies | Compute | Expected | Request |
 |---|---|---|---|---|
-| `reproduce_cpu.sh` | capacity_exposure, scaling, fnd_refine, smearing, phase_space, angle_sweep | 2.6 CPU-h (2.3 of it angle_sweep) | 15.7 min, 15.4 GB | sapphire, 16 cores, 19 GB, 19 min |
+| `reproduce_cpu.sh` | capacity_exposure, scaling, fnd_refine, smearing, phase_space, angle_sweep | 2.6 CPU-h (2.3 of it angle_sweep) | **11.4 min measured**; memory 15.2 GB modelled (smearing; the measured 7.05 GiB missed it, see below) | sapphire, 16 cores, 19 GB, 15 min |
 | `reproduce_gpu.sh` | landscape, emd_compare | 4.5 GPU-h on a MIG slice + 0.6 CPU-h | 1.94 h, 4.1 GB | iaifi_gpu, 1 A100, 4 cores, 5 GB, 2 h 20 min |
 | `reproduce_gpu.sh`, 4-GPU variant | same | same | 43 min | `--gres=gpu:4 -c 5 --mem=7G -t 00:52:00 --export=ALL,JOBS=4` |
-| `emd_crlb.sh` | emd_crlb (timed 2026-11-25 on job 63595732: a K = 2 run of the full grid took 400 s on one core; summed PSS with 4 workers 4.0 GB) | 11.1 CPU-h (exact W1 at N = 1k ~4, large-template sliced W1 on CPU torch ~5) | 33 min on 24 workers, 20.4 GB | sapphire, 24 cores, 25 GB, 45 min |
-| `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | ~4 min, 1.8 GB (measured) | sapphire, 4 cores, 6 GB, 20 min |
+| `emd_crlb.sh` | emd_crlb | 13.3 CPU-h measured (K = 2 one-core run predicted 11.1: load factor 1.2) | **40.8 min, 18.5 GiB measured** (24 workers, old code; new code modelled 37 min) | sapphire, 24 cores, 24 GB, 51 min |
+| `paper_main.sh` | paper_main (**provisional**: resize after the K = 2 timing run in its header) | 15.7 CPU-h modelled from emd_crlb's measured tasks + full-circle FND | 40.5 min, 22 GiB modelled on 28 workers | sapphire, 28 cores, 28 GB, 51 min |
+| `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
 
 **Measured on the first full runs (2026-11-16/17, `seff`):**
 
@@ -22,9 +25,12 @@ The resource requests in the two submit scripts come from measured timings and m
 |---|---|---|---|---|
 | `reproduce_cpu.sh` (61323086) | 15.7 min, 15.4 GB | 11.4 min | 7.05 GB | 69% |
 | `reproduce_gpu.sh` (61323105, 1 A100-80GB) | 1.94 h, 4.1 GB | 1.99 h (landscape 15 min, emd_compare 1 h 44 min) | 3.98 GB | 71% |
-| `crlb.sh` (61359345) | ~4 min, 1.8 GB | 4.8 min | 1.26 GB | — |
+| `crlb.sh` (61356541; 61359345) | ~4 min, 1.8 GB | 3.8 min; 4.8 min | 1.71 GiB; 1.26 GiB | — |
+| `emd_crlb` (2026-11-26, interactive 63795499 step 1, 24 workers) | 33 min, 20.4 GB | 40.8 min (run 40.0) | 18.5 GiB | — |
 
-The GPU job came in close to the model: the assumed 2.5× full-A100 / MIG speed-up is about right, perhaps slightly lower. The 2 h 20 min request leaves only about 15% headroom, so raise `-t` before increasing K. The CPU job used less than half its memory request, so `--mem` could drop to about 9 GB.
+The GPU job came in close to the model: the assumed 2.5× full-A100 / MIG speed-up is about right, perhaps slightly lower. The 2 h 20 min request leaves only about 15% headroom, so raise `-t` before increasing K. The CPU job's MaxRSS (7.05 GiB) is less than half its request, but `--mem` should **not** drop to 9 GB. sacct samples memory every 30 s, and `smearing` (the modelled 15.2 GB peak) ran for only 3 s, so its peak was almost certainly not sampled. 9 GB is enough only when `smearing` is left out.
+
+emd_crlb took 40 min rather than the modelled 33 because of the task order, not the cost per task. The engine sorts tasks by N only. With 24 workers, 6 of the N = 1k tasks (`emd_exact`, about 30 min each) waited for the N = 3k tasks to finish. Simulating that order on the measured task times reproduces the 40.0 min. When sizing `--jobs`, check whether all of the slowest tasks can start in the first wave.
 
 The model assumed a full A100 is 2.5× faster than the 3g.20gb MIG slice the timings came from. That is the ratio of SMs (108 vs 42) and of memory bandwidth. With 20% headroom, the job only fits if the speed-up is at least about 2.1×:
 
@@ -64,6 +70,7 @@ Scan methods are priced per scan angle and scale linearly with the number of ang
 | `emd_exact` kr (CPU) | 2.5–3.0 s | — | — | |
 | `emd_exact` partial (CPU) | 7.4 s | — | — | slowest exact variant |
 | `fnd` (CPU), 360 angles | 0.3 s | — | 0.38 s | 3.6 s at 100k (Δx=5); 5.0 s at 100k (Δx=1, G=450) |
+| `fnd` by pitch, 360 angles (under 16-worker load, from `scaling`/`phase_space` run.log, job 61323086) | 0.5 s at Δx=1 (G² = 202,500-bin floor); ≤ 0.16 s at Δx ≥ 5 | | 1.0 s (Δx=1), 0.55 (5), 0.47 (10), 0.40 (25), 0.36 (50), 0.3 (100–150) | |
 | `emd_paired`, `emd_sliced`, `centroid` (CPU) | ≤0.1 s | | | 0.06 s for `emd_paired` at 100k |
 
 Fixed costs:

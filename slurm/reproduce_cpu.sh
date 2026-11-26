@@ -1,21 +1,23 @@
 #!/bin/bash
 # Re-run every CPU study and make its figures.   Submit from the repo root:
-#   sbatch slurm/reproduce_cpu.sh                                  # all CPU studies, expect ~16 min
+#   sbatch slurm/reproduce_cpu.sh                                  # all CPU studies, ~11.4 min measured
 #   STUDIES="scaling smearing" sbatch slurm/reproduce_cpu.sh
 #
-# Requests = 1.2 x the modelled expectation (see slurm/README.md for the model):
-#   Time: 15.7 min expected (angle_sweep 9.5, fnd_refine 2.3, the other four ~1 each, incl. ~45 s
-#     per study for imports, event loading and plots), simulated with the engine's task order on
-#     16 workers. Total compute ~2.6 CPU-h, timed on one core of a gpu_test node; sapphire cores
-#     are assumed no slower.
-#   Memory: peak is smearing, which smears a private 0.43 GB copy of the pool per worker:
-#     0.75 GB main (0.5 GB shared pool) + 12 tasks x ~1.2 GB = 15.4 GB expected -> 19 GB.
-#     Every other study stays under ~0.75 + 16 x 0.4 = 7 GB.
+# Requests (resized 2026-11-26 from the first full run, job 61323086, 2026-11-16, 16 cores on sapphire):
+#   Time: 11.4 min measured x 1.25 = 14.3 -> 15 min. The model had predicted 15.7 min. angle_sweep took
+#     7.1 min of it (424 s), fnd_refine 95 s, the other four 3-30 s each (run.log), plus load and plots.
+#     That run predates the refactor (it wrote to results/runs/) and has not been re-timed since.
+#   Memory: kept at 19G, NOT 1.25 x the measured 7.05 GiB MaxRSS. sacct samples memory every 30 s
+#     (JobAcctGatherFrequency=task=30), and smearing ran for 3 s, so its peak was almost surely missed.
+#     smearing gives each of its 12 tasks a private smeared copy of the pool. Measured with memwatch at
+#     3 workers: 4.33 GB = 0.75 main + 1.2 per worker. 12 tasks at once -> 0.75 + 12 x 1.2 = 15.2 GB
+#     x 1.25 = 19G. Every other study is covered by the 7.05 GiB measurement.
+#     Without smearing (STUDIES=...): --mem=9G (7.05 x 1.25).
 #SBATCH -J emd_cpu
 #SBATCH -p sapphire
 #SBATCH -c 16
 #SBATCH --mem=19G
-#SBATCH -t 00:19:00
+#SBATCH -t 00:15:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 # Mail goes to the address on your cluster account; add --mail-user=<address> on the sbatch line to override.
@@ -26,6 +28,7 @@ source ~/.bashrc >/dev/null 2>&1 || true
 conda activate ldm
 set -u
 export LD_LIBRARY_PATH=$CONDA_PREFIX/lib
+export CUDA_VISIBLE_DEVICES=""
 JOBS=${JOBS:-$SLURM_CPUS_PER_TASK}
 STUDIES=${STUDIES:-"capacity_exposure scaling fnd_refine smearing phase_space angle_sweep"}
 for s in $STUDIES; do

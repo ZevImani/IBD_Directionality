@@ -3,9 +3,16 @@
 # Run with bash (NOT sbatch) from anywhere; it submits two chained jobs:
 #   bash ldm/submit_eval.sh                                                  # defaults below
 #   bash ldm/submit_eval.sh logs/<run>/checkpoints/epoch=000113.ckpt e113    # another checkpoint
-#   N=2000000 SAMPLE_ARGS="--ddim-steps 0" bash ldm/submit_eval.sh <ckpt> e137_ddpm   # ancestral sampler
+#   N=2000000 SAMPLE_ARGS="--ddim-steps 0 --seed 1" bash ldm/submit_eval.sh \
+#       logs/2026-11-17T00-25-22_ibd-ddpm/checkpoints/epoch=000137.ckpt e137_ddpm   # ancestral sampler
+# Sampler: DDIM-1000 (eta 0, starts at t = 998; sample.py default) unless SAMPLE_ARGS says otherwise.
+#   SAMPLE_ARGS="--ddim-steps 0" = ancestral DDPM (1000 steps). It costs the same as DDIM-1000: 336 vs 335 s
+#   for 150k events (ldm/samples/sampler_ab/results.txt), so the requests below hold for both.
+#   Use --seed 1 for new samples: seed 0 reuses the vertices and y signs of e137_fix.
+#   Before submitting, check `cd ldm && python test_sampler.py` passes on an interactive node (~10 s, CPU).
+#   Job 1 runs it again first and stops the chain if the sampler regressed.
 #
-#   job 1  ldm_eval_gen      iaifi_gpu  sample.py (N events, DDIM-1000) + evaluate.py
+#   job 1  ldm_eval_gen      iaifi_gpu  test_sampler.py, sample.py (N events) + evaluate.py
 #                                       -> ldm/samples/<name>/{vertices,captures}.npy, eval/report.txt
 #   job 2  ldm_eval_closure  sapphire   (afterok job 1) run.py configs/ldm_closure.yaml on real [0, 2M)
 #                                       and on ldm/samples/<name>, then ldm/closure.py
@@ -14,10 +21,11 @@
 # Requests = ~1.25x the cost MEASURED on the first run (2026-11-24, jobs 63312878 / 63312881, 2M events):
 #   Job 1: 32.4 min, MaxRSS 0.8 GB on an A100-SXM4-80GB (iaifi_gpu): sampling 1756 s = 0.88 ms/event at
 #     DDIM-1000 (2.5x the MIG-slice rate), evaluate.py ~2 min -> 1 GPU, 2 cores, 2G, 0:42.
+#     Re-run 63475903 (e137_fix, 2026-11-24): 31.5 min, 0.76 GB. 0:42 = 1.3x; 2G is 2.5x but tiny.
 #     For N=9M pass GPU_TIME=02:50:00 (9M x 0.88 ms = 132 min + evaluate, x1.25; memory not measured at 9M).
 #   Job 2: 25.0 min, MaxRSS 2.5 GB. Each run is bounded by its slowest N=10k grid point (K=1000 trials,
 #     1417-1456 s on sapphire); real and generated runs go side by side with 9 workers each (18 cores)
-#     -> 0:32, 3G.
+#     -> 0:32, 3G. If the real run is skipped (below), only the generated run's 9 workers are busy.
 #   The real run is deterministic (seed 11) and is skipped if results/studies/ldm_closure already has
 #   a summary; set REDO_REAL=1 to rerun it.
 #

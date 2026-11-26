@@ -1,8 +1,8 @@
 # Paper C roadmap
 
-Living goal tracker, maintained by `/manage` (`.claude/skills/manage/SKILL.md`). Findings live in the READMEs; this file tracks what's done, what's next, and what's blocked.
+Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKILL.md`). Findings live in the READMEs; this file tracks what's done, what's next, and what's blocked.
 
-**Last /manage pass:** none yet (set up 2026-11-26)
+**Last /emd-manage pass:** none yet (set up 2026-11-26)
 
 ## Pillars
 1. **Estimators, continuous vs cell readout**: centroid, FND, EMD/OT and CNN compared against the CRLB.
@@ -73,5 +73,5 @@ Living goal tracker, maintained by `/manage` (`.claude/skills/manage/SKILL.md`).
 - [ ] `python -m dirreco.selftest_emd | tee results/selftest_emd.log` on a compute node. The committed log (2026-11-25) predates check 0, which validates the `emd_sliced` sort-sharing speedup (commit `32ad77f`).
 
 ## Housekeeping
-- [ ] First `/manage audit` pass over `dirreco/`, `cnn/`, `ldm/` and the pipeline files.
+- [ ] First `/emd-manage audit` pass over `dirreco/`, `cnn/`, `ldm/` and the pipeline files.
 - [ ] `slurm/emd_crlb.sh` is oversized now that `emd_sliced` is faster: the run took 40 min against a 1:00 request. Resize it from `sacct` before the next run.

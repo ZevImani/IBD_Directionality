@@ -1,8 +1,8 @@
 ---
-name: manage
-description: Project-manager loop for emd_paper. Reads ROADMAP.md, picks goals, runs parallel code audits, verifies findings, applies approved cleanups as small commits, has slurm-planner write submit scripts for the compute the goals need, then updates ROADMAP.md. Use when the user types /manage (optionally with a focus such as "audit dirreco", "plan jobs", or a goal).
+name: emd-manage
+description: Project-manager loop for emd_paper. Reads ROADMAP.md, picks goals, runs parallel code audits, verifies findings, applies approved cleanups as small commits, has slurm-planner write submit scripts for the compute the goals need, then updates ROADMAP.md. Use when the user types /emd-manage (optionally with a focus such as "audit dirreco", "plan jobs", or a goal).
 ---
-# /manage: one project-management pass
+# /emd-manage: one project-management pass
 
 Optional focus from the user: **$ARGUMENTS**
 - Empty: run every step.
@@ -59,7 +59,7 @@ If the goals need runs, launch the `slurm-planner` agent. Give it the goal, the 
 Edit `ROADMAP.md`:
 - Tick or annotate finished items, with the date and the commit hash or job ID.
 - Add new open items and decisions found this pass.
-- Keep "Running / waiting on" current, and set "Last /manage pass" to today's date.
+- Keep "Running / waiting on" current, and set "Last /emd-manage pass" to today's date.
 - Commit it.
 
 If something learned this pass would matter in future sessions and isn't in the repo (e.g. "the user decided to drop the CoordConv CNN"), save it to auto-memory as well.
@@ -69,4 +69,4 @@ End with a short summary:
 - what was done (commits)
 - what's running, or what the user should submit
 - what's waiting on the user (decisions, job IDs, verification owed)
-- the suggested next `/manage` focus
+- the suggested next `/emd-manage` focus

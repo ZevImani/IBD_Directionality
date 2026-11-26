@@ -280,3 +280,23 @@ These are carried over from the old README; the details are in `archive/README_2
      - The CNN's Θ varies by about ±3% with angle, irregularly. The network is not exactly rotation-equivariant.
      - It also has a relative bias of up to +0.15° that depends on angle and doesn't shrink with N. That is a systematic floor which would matter at N ≳ 10⁶.
    - Still open: 5 mm.
+8. **EMD reaches the CRLB only with a large template (new, `emd_crlb`, 2026-11-26, interactive job 63795499, K = 200, θ_true 0 and 30°, full-circle zoom).**
+   η = (Θ_CRLB/Θ)², averaged over N = 100–10⁴ and both angles. The bound is from `results/crlb/crlb.csv`: continuous for the continuous methods, cell-hop for `*_disc`. Single grid points scatter by about ±0.15 (σ_err ≈ 5% in Θ at K = 200).
+
+   | Method | 1 mm | 5 mm | 50 mm | 100 mm | 150 mm |
+   |---|---|---|---|---|---|
+   | `centroid_cont` | 0.91 | 0.93 | 1.01 | 1.02 | 0.95 |
+   | `emd_sliced` (N-event template) | 0.45 | 0.48 | 0.49 | 0.47 | 0.48 |
+   | `emd_sliced_t20` (20N template) | 0.89 | 0.92 | 0.97 | 0.98 | 0.90 |
+   | `emd_exact` (N ≤ 1k) | 0.40 | 0.40 | 0.47 | 0.42 | 0.48 |
+   | `centroid_disc` | – | – | 0.98 | 0.98 | 0.97 |
+   | `emd_sliced_disc` | – | – | 0.51 | 0.52 | 0.58 |
+   | `emd_sliced_disc_t20` | – | – | 0.94 | 0.92 | 0.91 |
+   | `emd_exact_disc` | – | – | 0.47 | 0.49 | 0.55 |
+   | `emd_exact_disc_t20` | – | – | 0.89 | 0.86 | 0.87 |
+
+   - **Template noise is the whole EMD–centroid gap.** On the same samples, Θ_EMD/Θ_centroid is 1.29–1.48 with the split-half template, close to the two-sample √2 = 1.41. With the 20N template it is 1.00–1.035, in both readouts and at every pitch.
+   - So W1 with a (nearly) noiseless template reaches the CRLB, but the centroid does too. EMD never beats the centroid. The draft's "W1 saturates the CRLB" holds only for the large-template estimator. The split-half EMD sits at η ≈ ½.
+   - Sliced W1 matches exact W1 within errors, so `emd_sliced` is enough for the paper.
+   - Decision (2026-11-26): the paper headlines `emd_sliced` + `ref_mult: 20` (continuous and cell-hop), shows split-half `emd_sliced` as the two-sample reference, and uses `emd_exact` as a small-N check.
+   - Note: the `eta` column of `summary.csv` uses `theta0` (the centroid's asymptotic error, 1–2% above the CRLB), so it reads about 3% high against the true bound.

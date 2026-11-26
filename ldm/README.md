@@ -91,8 +91,18 @@ Pick checkpoints on these, not only on the loss.
 
 **3. Closure test** ([configs/ldm_closure.yaml](../configs/ldm_closure.yaml) + [closure.py](closure.py)):
 
-- Run the same study (centroid ×2, FND, sliced EMD; pitch 150/50/5 mm; N = 100–10⁴; K = 200) on real `[0, 2M)` and on 2M generated events, and compare σ_θ per method and grid point (ratio and pull) and the biases.
+- Run the same study (centroid ×2, FND, sliced EMD; pitch 150/50/5 mm; N = 100–10⁴; K = 1000) on real `[0, 2M)` and on 2M generated events, and compare σ_θ per method and grid point (ratio and pull) and the biases.
 - This tests exactly what the paper uses. Generate the same pool size as the real run, so finite-pool trial overlap is identical.
+- **Results (epoch 137, DDIM-1000; σ_gen/σ_real has an error of ±0.032 at K = 1000):**
+  - `ldm_closure_gen_e137`, before the t = 999 fix: the centroid ratio is 1.2–15. The outliers dominate it.
+  - `ldm_closure_gen_e137_fix` (first_t = 998, job 63599773): every ratio is within 0.96–1.11. The centroid at 150 mm is 1.10–1.11, about 3σ high, because the few remaining far outliers (up to 14 m) weigh on the mean.
+  - `ldm_closure_gen_e137_fix_cut` (the same samples with |r| > 412 mm removed, 13 of 2M events; interactive job 63795499, 2026-11-26): **every method, pitch and N passes**, with ratios 0.96–1.05, all within about 1.5σ.
+  - **Bias offset: consistent with pool noise.** At N = 10⁴, gen − real bias is +0.30 / +0.26 / +0.30° for `centroid_cont` at 5 / 50 / 150 mm, and +0.42° for `centroid_disc` at 150 mm.
+    - Each fixed pool has its own direction offset, with rms Θ/√(eff·2M) = 0.10 / 0.11 / 0.24° (continuous) and 0.30° (cell-hop at 150 mm). That makes these differences 2.0 / 1.7 / 0.9σ and 1.0σ. The pitches share one pool, so they are not independent.
+    - The real pool itself sits at −0.09° (mean r_y = −0.026 mm). FND and EMD cancel the pool mean through their template, and their gen − real biases are ≤ 0.07° at 5 and 150 mm.
+    - The raw model mean r_y is 0.0007 mm before `sample.py` randomises the y sign (`samples/e137_fix/meta.json`). That sign flip adds about 0.03 mm (0.1°) of pool noise.
+    - `closure.py` tests the gen bias against 0 using σ/√K only. It should print gen − real with the pool error above (open).
+  - Next (decided 2026-11-26): regenerate 2M events with the ancestral DDPM sampler, to remove the outliers without an |r| cut. Use `--seed 1`: with the default seed 0, `sample.py` reuses the vertices and y signs of `e137_fix`.
 
 ## What the generator is (and isn't) good for in this paper
 

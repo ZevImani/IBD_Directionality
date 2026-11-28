@@ -4,6 +4,10 @@
 # Submit from the repo root:
 #   sbatch slurm/paper_main.sh
 #
+# MEASURED 2026-11-26 (job 63825859, K = 200, 28 workers, sapphire): 39:13 wall (run.py 2292 s; the
+#   model below said 39.7 min), MaxRSS 15,472,700 KiB = 14.76 GiB (modelled 22). Memory resized to
+#   14.76 x 1.29 = 19G (was 28G); -t kept (39.2 min x 1.25 = 49 min, 51 requested).
+#
 # TIMED 2026-11-26 (interactive job 63819397, 1 core, holy8a Sapphire Rapids, code at 354e6f9):
 #   K = 2 run of the full grid: 429.7 s (modelled 8-10 min). Worst task per N at K = 2: N = 1k 15.0 s
 #   (emd_exact), 10k 11.6 s, 3k 3.4 s, 300 1.8 s, 100 0.8 s; FND at 1 mm is not a tail.
@@ -51,7 +55,7 @@
 #   sbatch -p sapphire,shared -t 01:05:00 ...
 #SBATCH -p sapphire
 #SBATCH -c 28
-#SBATCH --mem=28G
+#SBATCH --mem=19G
 #SBATCH -t 00:51:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL

@@ -16,7 +16,9 @@ The 2026-11-16 model:
 | `reproduce_gpu.sh` | landscape, emd_compare | 4.5 GPU-h on a MIG slice + 0.6 CPU-h | 1.94 h, 4.1 GB | iaifi_gpu, 1 A100, 4 cores, 5 GB, 2 h 20 min |
 | `reproduce_gpu.sh`, 4-GPU variant | same | same | 43 min | `--gres=gpu:4 -c 5 --mem=7G -t 00:52:00 --export=ALL,JOBS=4` |
 | `emd_crlb.sh` | emd_crlb | 13.3 CPU-h measured (K = 2 one-core run predicted 11.1: load factor 1.2) | **40.8 min, 18.5 GiB measured** (24 workers, old code; new code modelled 37 min) | sapphire, 24 cores, 24 GB, 51 min |
-| `paper_main.sh` | paper_main (timed 2026-11-26: K = 2 run 430 s on one core, job 63819397) | 14.3 CPU-h (K = 2 run x 100 x 1.2) | 39.7 min on 28 workers; 22 GiB modelled | sapphire, 28 cores, 28 GB, 51 min |
+| `paper_main.sh` | paper_main (timed 2026-11-26: K = 2 run 430 s on one core, job 63819397) | 14.3 CPU-h (K = 2 run x 100 x 1.2) | 39.7 min modelled; **39.2 min, 14.76 GiB measured** (job 63825859, 28 workers) | sapphire, 28 cores, 19 GB (was 28), 51 min |
+| `cnn_capacity.sh` | cnn_capacity (not run yet) | 790 s on one worker, **modelled** (2026-11-28): 50/150 mm from `cnn_p50_check` (61354112, same full-circle FND); 5 mm = FND at 50 mm + 160 ms G² floor + 15 ms CNN, untimed | 5.8 min on 4 workers sharing 1 GPU; 8.0 GiB host modelled | iaifi_gpu, 1 A100, 4 cores, 10 GB, 12 min (7.5 min x headroom for the untimed 5 mm cost; `-c 1 --mem=4G -t 00:19:00` for one worker) |
+| `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.07 CPU-h | ~4.0 min from measured per-pitch times (crlb.txt, job 61359345: 14 / 6 / 2 s per θ); memory as `crlb.sh` | sapphire, 4 cores, 2.2 GB, 6 min |
 | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
 
 **Measured on the first full runs (2026-11-16/17, `seff`):**
@@ -27,6 +29,7 @@ The 2026-11-16 model:
 | `reproduce_gpu.sh` (61323105, 1 A100-80GB) | 1.94 h, 4.1 GB | 1.99 h (landscape 15 min, emd_compare 1 h 44 min) | 3.98 GB | 71% |
 | `crlb.sh` (61356541; 61359345) | ~4 min, 1.8 GB | 3.8 min; 4.8 min | 1.71 GiB; 1.26 GiB | — |
 | `emd_crlb` (2026-11-26, interactive 63795499 step 1, 24 workers) | 33 min, 20.4 GB | 40.8 min (run 40.0) | 18.5 GiB | — |
+| `paper_main.sh` (63825859, 2026-11-26, 28 workers) | 39.7 min, 22 GiB | 39.2 min (run 38.2) | 14.76 GiB (15,472,700 KiB): `--mem` 28G → 19G | — |
 
 The GPU job came in close to the model: the assumed 2.5× full-A100 / MIG speed-up is about right, perhaps slightly lower. The 2 h 20 min request leaves only about 15% headroom, so raise `-t` before increasing K. The CPU job's MaxRSS (7.05 GiB) is less than half its request, but `--mem` should **not** drop to 9 GB. sacct samples memory every 30 s, and `smearing` (the modelled 15.2 GB peak) ran for only 3 s, so its peak was almost certainly not sampled. 9 GB is enough only when `smearing` is left out.
 

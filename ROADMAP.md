@@ -23,7 +23,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - `fnd_landscape` shows the mechanism: the mean L(φ) is fine, but single trials at fine bins are Poisson coincidence noise. `normalise` changes nothing, and neither does a 900 mm grid at 1–5 mm.
   - The +94° bias at 1 mm, N = 100 comes from `np.argmin` breaking ties toward the scan start.
   - The angle study is unblocked as far as FND goes. Its FND entry should follow the decision below.
-- [ ] **Tie-aware argmin** in `ScanMethod` (`dirreco/methods/template.py`: `refine_min` and the two `argmin` calls in `estimate`). Take the centre of the tied set. This is a numerical change for FND wherever ties occur (low N, fine pitch). It needs reruns of `paper_main` (FND rows), `angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure`, `cnn_p50_check`, `cnn_capacity` and `smoke`, or a check that no trial in them ties. It is worth doing only if FND at bin = pitch stays in the paper below about 10 mm.
+- [ ] **Tie-aware argmin** (needed now that FND stays in at bin = pitch). Tie signatures in `paper_main`'s `fnd_parab` (θ̂ exactly on a whole or half degree): 20–45% of trials at N = 100 at **every** pitch (the coarse grids have flat integer plateaus), 4–15% at N = 300, 1–4.5% at N = 1k, and about 0 at N ≥ 3k. EMD methods: 0 of 48,400, so a shared fix leaves them unchanged. Fix location: `dirreco/methods/template.py` (`refine_min` and the two `argmin` calls in `estimate`). Take the centre of the tied set. This is a numerical change for FND wherever ties occur (N ≤ 1k at every pitch). It needs reruns of `paper_main` (FND rows), `angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure`, `cnn_p50_check`, `cnn_capacity` and `smoke`, or a check that no trial in them ties.
 - [ ] **Paper-quality reruns**: `capacity_exposure`, `scaling`, `fnd_refine`, `smearing` and `phase_space` are at K = 5–25, some with ±15° windows. `paper_main` replaces most of them. It has landed (`d6698e7`), so decide which still need their own rerun.
 - [x] **Headline study `paper_main`** ran at K = 200 (2026-11-26, job 63825859, 39:13 on 28 cores, MaxRSS 14.76 GiB; results committed in `d6698e7`). `emd_sliced_t20` matches the centroid at η ≈ 0.9–1.1 in continuous readout, in line with `emd_crlb`. Split-half `emd_sliced` and `emd_exact` sit at η ≈ 0.4–0.6. In cell-hop readout at 100–150 mm, `emd_sliced_disc_t20` stays near `centroid_disc` (η 0.53–0.67 vs 0.56–0.71). The findings still have to be written into `README.md`.
 - [ ] **`cnn_capacity`**: all five checkpoints exist (2026-11-26; validation p5_cont 0.98–0.99× centroid, p150_disc about 1.0×, p150_cont 1.05–1.09×). The script is ready (`slurm/cnn_capacity.sh`). Done = `results/studies/cnn_capacity/` summary plus `capacity_cont`/`capacity_disc` at K = 200.
@@ -78,13 +78,8 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 - **Made 2026-11-28:**
   - `paper_main` stays at K = 200, with no K = 500 rerun. The headline η figure should use ratios or pooled θ_true to handle the ±10% per-point scatter.
   - Keep `cnn/checkpoints/p50_e20`; the checkpoints are not stripped.
+  - **FND is reported as defined (bin = pitch) at every pitch**, with README issue 6's explanation. There is no 50 mm-bin variant and no cut below 25 mm.
 - **Still needed:**
-  - **FND in the paper** (now unblocked; README issue 6). Options:
-    - (a) report FND as defined (bin = pitch) at every pitch, with issue 6's explanation: "a histogram estimator loses resolution as Δx shrinks";
-    - (b) also show FND with a fixed 50 mm bin (`bin_mm: 50`) as a best case, at most η ≈ 0.2 of the centroid;
-    - (c) drop FND below about 25 mm.
-    The answer decides whether the tie-aware argmin matters and what FND entries `paper_angle` gets.
-
 ## Verification owed (compute node)
 - [x] `selftest_emd`: ALL PASS (2026-11-26, job 63819397, `354e6f9`), including check 1's cached template sort (difference exactly 0). `emd_sliced_t20` at N = 10k now takes 4.3 s per estimate.
 - [x] Smoke without the geomloss methods (Sinkhorn ×3, `mmd_energy`), 1 core, job 63819397: all 12 methods run, and θ_true = 30° is recovered with the right sign. `theta0` matches `crlb.csv`.

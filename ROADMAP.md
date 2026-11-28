@@ -2,7 +2,7 @@
 
 Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKILL.md`). Findings live in the READMEs; this file tracks what's done, what's next, and what's blocked.
 
-**Last /emd-manage pass:** 2026-11-28 (`jobs`: read the paper_main, CNN training and LDM regeneration results; wrote `cnn_capacity.sh` and `crlb_angle.sh`). Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
+**Last /emd-manage pass:** 2026-11-28 (`FND fine pitch`: FND options `bin_mm`/`width_mm`/`normalise`, studies `fnd_bins` + `fnd_landscape`, README issue 6 diagnosed; commits `30f36ca`, `d0b3b24`). Earlier 2026-11-28: `jobs` (read paper_main, CNN training and LDM regeneration; wrote `cnn_capacity.sh`, `crlb_angle.sh`). Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
 
 ## Pillars
 1. **Estimators, continuous vs cell readout**: centroid, FND, EMD/OT and CNN compared against the CRLB.
@@ -11,20 +11,19 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 4. **LDM generator**: generated IBD events keep the properties the analysis relies on (closure).
 
 ## Running / waiting on
-- Nothing running as of 2026-11-28. Everything from the 2026-11-26 list finished: paper_main (job 63825859), the three CNN trainings (63825877, 63825892, 63825937), and the LDM ancestral regeneration plus closure (63825910, 63825923).
-- **Ready for the user to submit** (commit `3217cde`; sizing in `slurm/README.md`). The two jobs are independent.
-  1. `sbatch slurm/cnn_capacity.sh`: 1 A100, 4 workers, 10G, 0:12. The timing is **modelled**, because the 5 mm FND and CNN costs are untimed. This is also the first run of the CNN with more than one worker. The fallback is `sbatch -c 1 --mem=4G -t 00:19:00 slurm/cnn_capacity.sh`. Resize the script from `sacct` afterwards.
-  2. `sbatch slurm/crlb_angle.sh`: CRLB vs θ = 0–45° at 50/100/150 mm → `results/crlb/crlb_angle.*`. It reruns 50 mm because the file is rewritten whole.
+- **Running (submitted 2026-11-28):** `cnn_capacity` (job 64372883, iaifi_gpu) and `crlb_angle` (job 64372939, sapphire). When they finish:
+  - commit `results/studies/cnn_capacity/` (plots + logs) and `results/crlb/crlb_angle.*`, which the job is rewriting in the working tree now;
+  - resize `slurm/cnn_capacity.sh` from `sacct -j 64372883 --format=Elapsed,MaxRSS` (its sizing was modelled).
 
 ## Next up
 ### Pillar 1
 - [x] **Review `emd_crlb`** (2026-11-26, commit `22b58c2`; README open issue 8). Split-half EMD reaches η ≈ ½ of the CRLB (Θ/Θ_centroid = 1.29–1.48, about √2). With a 20N template it reaches η ≈ 0.9–1.0, the same as the centroid (Θ ratio 1.00–1.035), in both readouts. So "W1 saturates the CRLB" holds only for the large-template estimator, and EMD never beats the centroid.
-- [ ] **FND at fine pitch** (README open issue 6). The audit (2026-11-26) found:
-  - In `emd_compare`, FND's "σ ≈ 8° floor" at 5 and 1 mm is mostly the ±15° window: θ̂ is nearly uniform on it (median |θ̂| 5.8–9.3°, std 7.0–9.6°). The true error is likely larger. `ldm_closure` uses a ±30° window and also shows σ ≈ 8.7° at 5 mm.
-  - Leads: `FND.loss` is an unnormalised count-histogram norm, and at fine pitch the grid is only 450 mm wide. Rotated events that leave the grid are dropped, so the in-grid count depends on φ. There are also integer-loss ties at low occupancy.
-  - **Confirmed by `paper_main` (2026-11-28 reading, commit `d6698e7`): full-circle FND collapses at fine pitch.** η is about 0.01 at 1 mm, 0.03 at 5 mm, 0.06 at 10 mm, 0.10–0.16 at 25 mm, 0.19–0.25 at 50 mm and 0.27–0.31 at 100–150 mm. At 1 mm, σ is 83° at N = 100 and still 14.8° at N = 10k, with a +94° bias at N = 100 (the landscape should show which false minima cause it). These values are at θ_true = 0. η is flat in N at every pitch, so this is a constant inefficiency, not a threshold effect.
-  - Next: a full-circle FND `landscape` at 1/5/10/50 mm and N = 1k/10k (a new small CPU config), then a normalised loss as a diagnostic. A normalised loss is a numerical change. Until then, FND below about 50 mm is not a fair comparison for the paper, and the angle study should wait for this.
-  - Record the result in README open issue 6 (it isn't there yet).
+- [x] **FND at fine pitch** (README open issue 6; diagnosed 2026-11-28, commits `30f36ca`, `d0b3b24`, interactive job 64375235). It is the histogram bin, not a bug.
+  - In `fnd_bins` (K = 200, full circle, pitch 1/5/10/50 mm), only the FND bin is varied while the sample stays fixed. (Θ_centroid/Θ_FND)² depends on the bin alone. The best bin is about 50 mm, which gives η_rel ≈ 0.2 at every pitch. With bin = pitch, η_rel is 0.01 at 1 mm.
+  - `fnd_landscape` shows the mechanism: the mean L(φ) is fine, but single trials at fine bins are Poisson coincidence noise. `normalise` changes nothing, and neither does a 900 mm grid at 1–5 mm.
+  - The +94° bias at 1 mm, N = 100 comes from `np.argmin` breaking ties toward the scan start.
+  - The angle study is unblocked as far as FND goes. Its FND entry should follow the decision below.
+- [ ] **Tie-aware argmin** in `ScanMethod` (`dirreco/methods/template.py`: `refine_min` and the two `argmin` calls in `estimate`). Take the centre of the tied set. This is a numerical change for FND wherever ties occur (low N, fine pitch). It needs reruns of `paper_main` (FND rows), `angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure`, `cnn_p50_check`, `cnn_capacity` and `smoke`, or a check that no trial in them ties. It is worth doing only if FND at bin = pitch stays in the paper below about 10 mm.
 - [ ] **Paper-quality reruns**: `capacity_exposure`, `scaling`, `fnd_refine`, `smearing` and `phase_space` are at K = 5–25, some with ±15° windows. `paper_main` replaces most of them. It has landed (`d6698e7`), so decide which still need their own rerun.
 - [x] **Headline study `paper_main`** ran at K = 200 (2026-11-26, job 63825859, 39:13 on 28 cores, MaxRSS 14.76 GiB; results committed in `d6698e7`). `emd_sliced_t20` matches the centroid at η ≈ 0.9–1.1 in continuous readout, in line with `emd_crlb`. Split-half `emd_sliced` and `emd_exact` sit at η ≈ 0.4–0.6. In cell-hop readout at 100–150 mm, `emd_sliced_disc_t20` stays near `centroid_disc` (η 0.53–0.67 vs 0.56–0.71). The findings still have to be written into `README.md`.
 - [ ] **`cnn_capacity`**: all five checkpoints exist (2026-11-26; validation p5_cont 0.98–0.99× centroid, p150_disc about 1.0×, p150_cont 1.05–1.09×). The script is ready (`slurm/cnn_capacity.sh`). Done = `results/studies/cnn_capacity/` summary plus `capacity_cont`/`capacity_disc` at K = 200.
@@ -80,7 +79,11 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - `paper_main` stays at K = 200, with no K = 500 rerun. The headline η figure should use ratios or pooled θ_true to handle the ±10% per-point scatter.
   - Keep `cnn/checkpoints/p50_e20`; the checkpoints are not stripped.
 - **Still needed:**
-  - What to do with FND below about 50 mm in the paper (drop it, fix the loss, or report it as is). This waits for the FND landscape.
+  - **FND in the paper** (now unblocked; README issue 6). Options:
+    - (a) report FND as defined (bin = pitch) at every pitch, with issue 6's explanation: "a histogram estimator loses resolution as Δx shrinks";
+    - (b) also show FND with a fixed 50 mm bin (`bin_mm: 50`) as a best case, at most η ≈ 0.2 of the centroid;
+    - (c) drop FND below about 25 mm.
+    The answer decides whether the tie-aware argmin matters and what FND entries `paper_angle` gets.
 
 ## Verification owed (compute node)
 - [x] `selftest_emd`: ALL PASS (2026-11-26, job 63819397, `354e6f9`), including check 1's cached template sort (difference exactly 0). `emd_sliced_t20` at N = 10k now takes 4.3 s per estimate.

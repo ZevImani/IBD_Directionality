@@ -1,0 +1,20 @@
+# FND rerun of paper_main after the tie-aware argmin (2026-11-28, README open issue 6): same
+# sweep and K, FND plus both centroids only. Supersedes paper_main's fnd_parab rows until
+# paper_main itself is rerun. Draws differ from paper_main (R = N here, 20N there), so FND is
+# paired with the centroids in this study, not with paper_main's EMD rows.
+#   python run.py configs/paper_main_fnd.yaml --jobs 6     (CPU, ~30 core-minutes)
+# seed 15: unused by any other study.
+name: paper_main_fnd
+seed: 15
+sweep:
+  pitch_mm: [150, 100, 50, 25, 10, 5, 1]
+  N: [100, 300, 1000, 3000, 10000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  centroid_disc: {type: centroid, discrete: true}
+  fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic}
+plots:
+  - {figure: capacity, name: capacity_cont, methods: [fnd_parab], ref: centroid_cont}

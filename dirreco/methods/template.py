@@ -7,6 +7,10 @@ refined minimum of L over the scan grid.
 Common options (all scan methods):
   scan:   [lo, hi, step] in degrees, inclusive. [-180, 179, 1] = full circle (circular
           refinement); [-15, 15, 1] = Max's clipped window.
+  Tied minima (several phi with exactly the smallest loss, e.g. FND's integer loss) resolve to
+  the centre of the tied run (a parabola through its outer neighbours refines it), or to the
+  circular mean of the tied angles if they form several runs. A flat loss returns the scan start.
+  Untied losses take the plain np.argmin path.
   refine: argmin    -- grid point with the smallest loss
           parabolic -- 3-point parabolic vertex around the argmin ("Paper C")
           sine      -- global fit L = a|sin((phi - phi0)/2)| + c (Gabe's CFND)
@@ -35,6 +39,35 @@ def _chunks(phis, n_events):
     step = max(1, CHUNK // max(1, n_events))
     for i in range(0, len(phis), step):
         yield phis[i:i + step]
+
+
+def _tied(L):
+    """Sorted indices of all minima if more than one phi attains the minimum, else None
+    (then callers keep the plain np.argmin path, so untied results are unchanged)."""
+    idx = np.flatnonzero(L == np.min(L))
+    return idx if len(idx) > 1 else None
+
+
+def _runs(idx, n, circular):
+    """Contiguous runs [(start, length)] of the sorted indices idx on a grid of n points;
+    on a circular grid a run may wrap from n - 1 to 0."""
+    cuts = np.flatnonzero(np.diff(idx) > 1)
+    starts = np.r_[idx[0], idx[cuts + 1]]
+    ends = np.r_[idx[cuts], idx[-1]]
+    runs = [[int(a), int(b - a + 1)] for a, b in zip(starts, ends)]
+    if circular and len(runs) > 1 and idx[0] == 0 and idx[-1] == n - 1:
+        last = runs.pop()
+        runs[0] = [last[0], last[1] + runs[0][1]]
+    return [tuple(r) for r in runs]
+
+
+def _tie_centre(phis, idx, circular):
+    """Mean angle of the tied grid points (circular mean on a full-circle grid)."""
+    a = np.asarray(phis)[idx]
+    if not circular:
+        return float(a.mean())
+    t = np.radians(a)
+    return float(np.degrees(np.arctan2(np.sin(t).mean(), np.cos(t).mean())))
 
 
 class ScanMethod(Method):
@@ -86,14 +119,21 @@ class ScanMethod(Method):
             return float(wrap(-self.refine_min(L)))
         half, step = self.zoom
         offs = np.arange(-half, half + step / 2.0, step)
-        centre = self.phis[int(np.argmin(L))]
+        idx = _tied(L)
+        centre = self.phis[int(np.argmin(L))] if idx is None else _tie_centre(self.phis, idx, self.circular)
         for _ in range(4):
             phis = centre + offs
             Lf = self.loss_at(meas, ref, geom, phis)
-            i = int(np.argmin(Lf))
-            if 0 < i < len(phis) - 1:
-                break
-            centre = phis[i]
+            idx = _tied(Lf)
+            if idx is None:
+                i = int(np.argmin(Lf))
+                if 0 < i < len(phis) - 1:
+                    break
+                centre = phis[i]
+            else:
+                if 0 < idx[0] and idx[-1] < len(phis) - 1:
+                    break
+                centre = _tie_centre(phis, idx, False)
         return float(wrap(-self.refine_min(Lf, phis, step, circular=False)))
 
     def refine_min(self, L, phis=None, step=None, circular=None):
@@ -101,6 +141,9 @@ class ScanMethod(Method):
         step = self.step if step is None else step
         circular = self.circular if circular is None else circular
         n = len(L)
+        idx = _tied(L)
+        if idx is not None:
+            return self._refine_tied(L, phis, step, circular, idx)
         i = int(np.argmin(L))
         if self.refine == "argmin":
             return phis[i]
@@ -123,13 +166,45 @@ class ScanMethod(Method):
         except Exception:
             return phi
 
+    def _refine_tied(self, L, phis, step, circular, idx):
+        """Several phi share the minimum (integer losses such as FND's at low occupancy).
+        One contiguous run: its centre, then (parabolic / sine) a parabola through the run and
+        its two outer neighbours, which sit (w + 1)/2 steps from the centre. Several runs: the
+        (circular) mean of the tied angles. Unlike np.argmin, neither favours the scan start."""
+        n = len(L)
+        if len(idx) == n:
+            # Flat loss, no information: keep the old answer (the scan start). The grid centre
+            # would sit next to theta_true = 0 and flatter the method.
+            return phis[0]
+        runs = _runs(idx, n, circular)
+        if len(runs) > 1:
+            return _tie_centre(phis, idx, circular)
+        start, w = runs[0]
+        phi = phis[start] + 0.5 * (w - 1) * step
+        if self.refine == "argmin":
+            return phi
+        im, ip = start - 1, start + w
+        if circular:
+            im, ip = im % n, ip % n
+        if (circular and w < n - 1) or (0 <= im and ip < n):
+            dp, dz, dm = L[ip], L[start], L[im]
+            denom = dp - 2.0 * dz + dm
+            phi += (-0.5 * (dp - dm) / denom if denom > 0 else 0.0) * 0.5 * (w + 1) * step
+        if self.refine == "parabolic":
+            return phi
+        try:
+            popt, _ = curve_fit(_abs_sine, phis, L, p0=[np.ptp(L), phi, np.min(L)], maxfev=1500)
+            return popt[1]
+        except Exception:
+            return phi
+
 
 @register("fnd")
 class FND(ScanMethod):
     """Frobenius norm of the difference of 2D count histograms on the detector grid
     (continuous displacements, re-binned after each rotation). Events that leave the grid
-    are dropped. At low occupancy (rho << 1) the integer loss is flat over many phi, and
-    argmin breaks ties toward the start of the scan (README open issue 6).
+    are dropped. The loss is an integer norm, so at low N or occupancy it is flat over runs of
+    phi; ScanMethod resolves tied minima at their centre (README open issue 6).
 
     Diagnostic options (defaults reproduce the plain FND bit for bit):
       bin_mm:    histogram bin width, decoupled from the detector pitch (default: the pitch).

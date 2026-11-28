@@ -16,6 +16,7 @@ import platform
 import sys
 import time
 from datetime import datetime
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -203,10 +204,62 @@ def preflight(cfg):
     return methods
 
 
-def run(cfg, out_dir, jobs=1):
+def _kv(v):
+    """Normalise one key value so a task's own values and the same values read back from CSV compare equal."""
+    try:
+        return round(float(v), 9)
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _task_key(task):
+    """Grid-point key of a task, built from the columns its rows carry (see `base` in _run_task)."""
+    _, _, ai, pitch, var, val, th = task
+    aug_cols = _AUGS[ai][0]
+    return (_kv(pitch), var, _kv(val), _kv(th)) + tuple((k, _kv(aug_cols[k])) for k in sorted(aug_cols))
+
+
+def _done_keys(out_csv, K):
+    """Grid points already complete in an existing trials.csv/landscape.csv. A task's rows are
+    appended in one write (trial-major), so only the last task can be cut short by a kill. It is
+    kept only if the file ends in a newline and its last trial (K - 1) has as many rows as its
+    first; otherwise its rows are cut off. The cut is textual: values are never re-serialised
+    (pandas' default float parser is not round-trip, so read + write can move a value by 1 ulp)."""
+    lines = out_csv.read_text().splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines = lines[:-1]                      # a row cut mid-write
+    if len(lines) < 2:                          # header only, or nothing usable
+        out_csv.unlink()
+        return set()
+    df = pd.read_csv(StringIO("".join(lines)))
+    aug = sorted(c for c in df.columns if c.startswith("aug_"))
+    val = np.where(df["sweep_var"] == "N", df["N"], df["n_total"])
+    cols = [df["pitch_mm"], df["sweep_var"], val, df["theta_true"]] + [df[c] for c in aug]
+    keys = [(_kv(p), s, _kv(v), _kv(t)) + tuple(zip(aug, map(_kv, rest)))
+            for p, s, v, t, *rest in zip(*cols)]
+    last = keys[-1]
+    start = len(keys)                           # first row of the last task's (contiguous) block
+    while start > 0 and keys[start - 1] == last:
+        start -= 1
+    trial = df["trial"].values[start:]
+    if trial.max() != K - 1 or (trial == K - 1).sum() != (trial == 0).sum():
+        keys = keys[:start]
+        lines = lines[:1 + start]
+    if len(lines) < 2:
+        out_csv.unlink()
+        return set()
+    out_csv.write_text("".join(lines))          # unchanged unless a partial task was cut off
+    return set(keys)
+
+
+def run(cfg, out_dir, jobs=1, resume=False):
     """Run a resolved config: writes config.yaml and trials.csv (or landscape.csv)
     into out_dir/logs/ and prints timestamped progress, including when and where it ran
-    (run.py copies everything printed into logs/run.log). Returns out_dir."""
+    (run.py copies everything printed into logs/run.log). Returns out_dir.
+
+    resume=True keeps the grid points already in trials.csv and runs only the rest. Seeds are
+    per task (or per sample stream with same_samples), so the result is identical to an
+    uninterrupted run; run.py checks that the config matches the saved one."""
     global _POOL, _CFG, _METHODS, _AUGS
     out_dir = Path(out_dir)
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
@@ -215,8 +268,9 @@ def run(cfg, out_dir, jobs=1):
     def log(msg):
         print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
-    with open(out_dir / "logs" / "config.yaml", "w") as f:
-        yaml.safe_dump(cfg, f, sort_keys=False)
+    if not resume:
+        with open(out_dir / "logs" / "config.yaml", "w") as f:
+            yaml.safe_dump(cfg, f, sort_keys=False)
 
     log(f"Started {datetime.now().isoformat(timespec='seconds')} on {platform.node()}"
         f" | slurm job {os.environ.get('SLURM_JOB_ID', '-')} | python {platform.python_version()},"
@@ -234,9 +288,15 @@ def run(cfg, out_dir, jobs=1):
         f"methods: {', '.join(_METHODS)} | jobs={jobs}")
 
     out_csv = out_dir / "logs" / ("landscape.csv" if cfg.get("kind") == "landscape" else "trials.csv")
-    if out_csv.exists():
+    if resume and out_csv.exists():
+        done = _done_keys(out_csv, cfg["sweep"]["K"])
+        n_all = len(tasks)
+        tasks = [t for t in tasks if _task_key(t) not in done]
+        log(f"Resuming: {n_all - len(tasks)} of {n_all} grid points already in {out_csv.name}, "
+            f"{len(tasks)} to run")
+    elif out_csv.exists():
         out_csv.unlink()
-    first = True
+    first = not out_csv.exists()
     t_start = time.time()
 
     def handle(result, i):

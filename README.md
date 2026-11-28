@@ -58,6 +58,8 @@ python plot.py legacy:capacity_exposure        # plot Max's original tables with
 
 `run.py` overrides: `--K`, `--pitch 50,5`, `--N 1000,5000`, `--n-total ...`, `--methods a,b`,
 `--seed`, `--jobs`, `--tag`, `--no-plot` (skip figures), and `--data DIR`, which runs the study on `DIR/vertices.npy` + `DIR/captures.npy` (paired 1:1, e.g. generated events from `ldm/sample.py`). Results don't depend on `--jobs`, because each grid point has its own seed.
+
+After a timeout, `--resume` (same config, overrides and `--tag` as the original run; `--jobs` may differ) keeps the grid points already in `trials.csv` and runs only the missing ones. A task cut off mid-write is dropped and rerun. Seeds are per grid point, so the result is identical to an uninterrupted run (checked 2026-11-28 on `paper_angle` at K = 2, interactive job 64536612: full run vs. half stripped plus a partial task, resumed, bit-identical).
 On the cluster:
 
 - `sbatch slurm/reproduce_cpu.sh` runs every CPU study and makes its figures (sapphire, 16 cores, 19 GB, 19 min).

@@ -12,6 +12,12 @@ start and end times, host and Slurm job id). Slurm output goes to results/slurm_
 
 Rerunning a study replaces its folder. Runs that override the grid, methods or seed are
 saved as <name>_custom unless --tag is given, so a quick test never replaces a full run.
+
+    python run.py configs/paper_angle.yaml --jobs 30 --resume     (after a timeout)
+
+--resume keeps the grid points already in trials.csv and runs only the missing ones, with the
+same per-task seeds, so the result equals an uninterrupted run. The command line must resolve
+to the same config as the saved logs/config.yaml (same overrides and --tag); --jobs may differ.
 """
 import argparse
 import os
@@ -64,6 +70,8 @@ def main():
                     "ldm/sample.py); replaces the config's data block")
     ap.add_argument("--tag", help="appended to the run directory name")
     ap.add_argument("--no-plot", action="store_true")
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the grid points already in the run's trials.csv and run only the rest")
     a = ap.parse_args()
 
     cfg = yaml.safe_load(open(a.config))
@@ -99,12 +107,23 @@ def main():
         engine.preflight(cfg)        # a bad config must not delete the previous run's results
     except Exception as e:
         sys.exit(f"Config check failed, {out} left untouched: {type(e).__name__}: {e}")
-    if out.exists():
-        shutil.rmtree(out)
-    (out / "logs").mkdir(parents=True)
-    logf = open(out / "logs" / "run.log", "w")
+    if a.resume:
+        saved_path = out / "logs" / "config.yaml"
+        if not saved_path.exists():
+            sys.exit(f"--resume: no {saved_path}; nothing to resume")
+        saved = yaml.safe_load(open(saved_path))
+        cfg.setdefault("seed", saved.get("seed"))
+        if saved != cfg:
+            diff = sorted(k for k in set(saved) | set(cfg) if saved.get(k) != cfg.get(k))
+            sys.exit(f"--resume: config differs from {saved_path} in {diff}; "
+                     "use the same config file, overrides and --tag as the original run")
+    else:
+        if out.exists():
+            shutil.rmtree(out)
+        (out / "logs").mkdir(parents=True)
+    logf = open(out / "logs" / "run.log", "a" if a.resume else "w")
     sys.stdout, sys.stderr = _Tee(sys.__stdout__, logf), _Tee(sys.__stderr__, logf)
-    engine.run(cfg, out, jobs=a.jobs)
+    engine.run(cfg, out, jobs=a.jobs, resume=a.resume)
 
     run = results.load_run(out)
     if run.summary is not None:

@@ -1,0 +1,15 @@
+[05:32:33] Started 2026-11-26T05:32:33 on holy8a26107.rc.fas.harvard.edu | slurm job 63825923 | python 3.8.12, numpy 1.24.4 | run.py configs/ldm_closure.yaml --data ldm/samples/e137_ddpm --tag gen_e137_ddpm --jobs 9
+[05:32:33] Loading events ({'vertices': '/n/home11/zimani/emd_paper/ldm/samples/e137_ddpm/vertices.npy', 'captures': '/n/home11/zimani/emd_paper/ldm/samples/e137_ddpm/captures.npy', 'capture_offset': 0}) ...
+[05:32:34] 2,000,000 events | 9 grid points x K=1000 | methods: centroid_cont, centroid_disc, fnd_parab, emd_sliced | jobs=9
+[05:32:38] (1/9) dx=150 N=100 th=0: N=100 R=100 K=1000 (3.7s)
+[05:32:38] (2/9) dx=50 N=100 th=0: N=100 R=100 K=1000 (3.8s)
+[05:32:39] (3/9) dx=5 N=100 th=0: N=100 R=100 K=1000 (5.1s)
+[05:34:02] (4/9) dx=5 N=1000 th=0: N=1000 R=1000 K=1000 (87.2s)
+[05:34:02] (5/9) dx=150 N=1000 th=0: N=1000 R=1000 K=1000 (87.5s)
+[05:34:02] (6/9) dx=50 N=1000 th=0: N=1000 R=1000 K=1000 (87.5s)
+[05:50:04] (7/9) dx=150 N=10000 th=0: N=10000 R=10000 K=1000 (1050.1s)
+[05:50:06] (8/9) dx=50 N=10000 th=0: N=10000 R=10000 K=1000 (1051.6s)
+[05:50:35] (9/9) dx=5 N=10000 th=0: N=10000 R=10000 K=1000 (1080.1s)
+[05:50:35] Finished 2026-11-26T05:50:35, 1080.4s -> /n/home11/zimani/emd_paper/results/studies/ldm_closure_gen_e137_ddpm/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/ldm_closure_gen_e137_ddpm/plots/capacity.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/ldm_closure_gen_e137_ddpm

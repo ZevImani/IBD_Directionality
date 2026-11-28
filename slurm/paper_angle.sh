@@ -4,46 +4,54 @@
 # pitch 150 / 50 / 5 mm, N = 300 and 3000, K = 500, same samples. 60 tasks. CPU only.
 # Submit from the repo root:
 #   sbatch slurm/paper_angle.sh
+# Resume: if results/studies/paper_angle/logs/config.yaml exists, the script passes --resume, so it runs
+#   only the grid points missing from trials.csv and a resubmission never wipes finished work. Otherwise it
+#   starts a fresh run. To start over on purpose, move the old folder aside first (by hand).
 #
-# MODELLED (2026-11-28), not timed: no run of this config exists yet. Re-time first if possible
-# (interactive CPU node, ~2 min):  python run.py configs/paper_angle.yaml --K 2 --jobs 1 --tag timing
-#   then per-task seconds x 250 (K) x 1.2 (load) and redo the schedule below.
-# Base: paper_main's K = 2 one-core run (interactive job 63819397, 2026-11-26, holy8a Sapphire Rapids,
-#   results/studies/paper_main_timing/logs/run.log). Same methods and settings plus emd_exact (max_N 1000).
-#   - N = 3000 (no emd_exact there, so as measured): 150 mm 3.0-3.1 s, 50 mm 3.2 s, 5 mm 2.9 s per K = 2
-#     task; theta 0 and 30 cost the same.
-#   - N = 300: 1.4 s per K = 2 task at every pitch, but emd_exact is most of it. Its share: 6.6 s per
-#     estimate at N = 1k (emd_crlb.sh header) x (300/1000)^2.1 (slurm/README) = 0.53 s, x 2 trials =
-#     1.05 s. The rest checks out: N = 1k tasks 14.2 s - 2 x 6.6 = 1.0 s, and N = 3k's 3.0 s / 10 = 0.3 s,
-#     so non-exact ~0.1 s per 100 events. Modelled 0.4 s (rounded up); 1.4 s is a hard upper bound.
-#   Scale: x 250 (K = 500 vs 2) x 1.2 (load factor: emd_crlb's K = 2 one-core run predicted 11.1 CPU-h,
-#   its K = 200 run on 24 workers summed 13.3; paper_main came in at 39.2 min vs 39.7 modelled with it):
-#     N = 3k: 150 mm 915 s, 50 mm 960 s, 5 mm 870 s (10 tasks each) = 7.6 CPU-h
-#     N = 300: 120 s per task (upper bound 420 s), 30 tasks = 1.0 CPU-h (bound 3.5)
-#     -> 8.6 CPU-h in total (bound 11.1). (A K factor of 500 instead of 250 would give ~23 CPU-h.)
-# Workers: the engine orders tasks by N only (all N = 3k first, then N = 300, imap_unordered). Simulated
-#   on the costs above (run time, before load/plots):
-#     workers        24     30     32     36     40     48
-#     model (min)   29.8   18.0   17.2   16.0   16.0   16.0
-#     bound (min)   30.0   23.0   23.0   22.2   21.0   16.0
-#   From 34 workers the model sits on its floor, the longest single task (50 mm, N = 3k, 960 s). 40 chosen:
-#   all 30 N = 3k tasks start in the first wave, and the 10 spare workers absorb N = 300 tasks up to the
-#   hard upper bound within the time request. 48 would make even the bound 16 min, for 8 more cores held.
-# Time: 16.0 min + 1.5 min load/plots (paper_main: 1.0 min) = 17.5 min x 1.3 = 22.75 -> 23 min.
-#   The N = 300 upper bound (emd_exact never dropped) gives 21.0 + 1.5 = 22.5 min, also inside 23.
-#   Sapphire Rapids timings only; shared's Cascade Lake cores are untimed and run.py has no resume.
-# Memory: paper_main measured MaxRSS 14.76 GiB on 28 workers (job 63825859) = ~0.7 GiB main + 0.50 per
-#   worker (emd_crlb: 0.74 per worker on older code). paper_angle's largest template is 20 x 3000 = 60k
-#   events (paper_main: 200k), so per worker it is probably less, but that is not measured; 0.50 is kept.
-#   0.7 + 40 x 0.50 = 20.7 GiB x 1.25 = 25.9 -> 26G.
-# Disk: trials.csv ~30 MB (60 points x 500 trials x 5-7 methods), untracked.
+# Status (2026-11-28): the first submission, job 64386735 (40 workers, -t 23 min, holy8a30310), hit TIMEOUT
+#   at 23:11. All 30 N = 300 tasks finished (135-320 s each; their rows are in trials.csv). None of the 30
+#   N = 3000 tasks finished: each ran 1361 s without completing 500 trials, so > 2.67 s per trial.
+#   What remains is 30 tasks, N = 3000, K = 500. run.py orders them by -N (stable), so in task order:
+#   10 x 150 mm, 10 x 50 mm, 10 x 5 mm (imap_unordered, chunksize 1).
+#
+# Requests = 1.25 x MEASURED (sizing 2026-11-28):
+#   Cost per N = 3000 trial (all 7 methods; no emd_exact at N = 3000) rises with workers per node:
+#     16 workers: 1.8 s at 150/50 mm, 1.6 s at 5 mm, plus 27 s one-off setup per worker
+#        (interactive job 64536612, holy8a24101, Xeon 8480CL: run.py ... --N 3000 --K 10 --jobs 16;
+#        results/slurm_logs/paper_angle_timing_interactive.out. First wave 44.5-45.7 s per K = 10 task,
+#        second wave 5 mm 16.1-16.4 s, 50 mm 17.7-17.9 s, so setup = 45.4 - 17.8 = 27 s.)
+#     28 workers: ~1.9 s (paper_main, job 63825859: 400-408 s per K = 200 task at 150/50 mm).
+#     40 (then 30) workers: > 2.67 s (job 64386735 above).
+#   Probably memory-bandwidth contention from the sliced-EMD sorts of 60k-event templates.
+#   (The old header's K = 2 one-core base x 1.2 load factor was wrong here; it is replaced by these.)
+# Workers: 15, two waves, simulated with imap_unordered in task order:
+#   wave 1: 10 x 150 mm + 5 x 50 mm, 27 + 500 x 1.8 = 927 s
+#   wave 2:  5 x 50 mm (900 s) + 10 x 5 mm (800 s)       -> tasks done at 927 + 900 = 1827 s
+#   16 workers gives the same 1827 s (the 16th worker idles in wave 2), so 15 saves a core; the load is
+#   below the measured 16, so 1.8 s per trial is if anything high.
+#   Option (b), 30 workers in one wave: 27 + 500 x r. r = 1.9-2.2 is interpolated (17.4-20.7 min total),
+#   but job 64386735 ran its 30 N = 3k tasks for 1361 s (about 12 min at 40 busy workers, then 11 min at 30)
+#   without finishing one, which needs r > 2.67 on average; with r = 2.2 at 30 workers the 40-worker phase
+#   would have had to exceed ~3.3 s. So r at 30 is not trustworthy, and a timeout there loses all 30 tasks.
+#   (b) requested ~26 min x 30 cores = 13 core-h vs (a) 41 min x 15 = 10.3 core-h. Chose (a): measured at
+#   this load, fewer core-hours, easier to schedule, and the 15 wave-1 tasks survive a timeout via --resume.
+# Time: 26 s start-up and event load (measured in 64386735) + 1827 s tasks + 90 s summary/plots over the
+#   full 60-task trials.csv (1-1.5 min) = 1943 s = 32.4 min x 1.25 = 40.5 -> 41 min.
+#   Breaks even at 2.32 s per trial (29% above measured); if the job still times out, the finished tasks are
+#   kept in trials.csv and the same sbatch line resumes the rest.
+# Memory: step MaxRSS 7.95 GiB (8339412K) for main + 16 workers at N = 3000 (64536612 step 0), x 1.25 = 9.9
+#   -> 10G. (15 workers need a bit less. Cross-check: 64386735 peaked at 17.0 GiB (17774416K) on 40 workers;
+#   the two fit ~1.9 GiB main + 0.38 GiB per worker -> 7.6 GiB for 15.) Workers' memory does not grow with K.
+# Disk: trials.csv ends at ~20-30 MB (10.5 MB after the N = 300 half), untracked.
 #SBATCH -J paper_angle
-# Partition: sapphire only (as paper_main.sh). If sapphire queues long: sbatch -p sapphire,shared -t 00:30:00 ...
-#   (the 30 min assumes Cascade Lake is <= 1.3x slower, as paper_main.sh's 1:05 alternative does; untimed)
+# Partition: sapphire only (the timings are Sapphire Rapids). If sapphire queues long:
+#   sbatch -p sapphire,shared -t 00:53:00 slurm/paper_angle.sh
+#   (assumes shared's untimed Cascade Lake cores are <= 1.3x slower; a timeout there now only costs the
+#   unfinished tasks, since the next submission resumes)
 #SBATCH -p sapphire
-#SBATCH -c 40
-#SBATCH --mem=26G
-#SBATCH -t 00:23:00
+#SBATCH -c 15
+#SBATCH --mem=10G
+#SBATCH -t 00:41:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 # Mail goes to the address on your cluster account; add --mail-user=<address> on the sbatch line to override.
@@ -56,6 +64,17 @@ set -u
 export LD_LIBRARY_PATH=$CONDA_PREFIX/lib
 export CUDA_VISIBLE_DEVICES=""
 JOBS=${JOBS:-$SLURM_CPUS_PER_TASK}
-echo "=== paper_angle  $(date)  on $(hostname)  jobs=$JOBS"
-python run.py configs/paper_angle.yaml --jobs "$JOBS"
+SAVED=results/studies/paper_angle/logs/config.yaml
+if [ -f "$SAVED" ]; then
+    MODE=resume; RESUME=--resume
+else
+    MODE=fresh;  RESUME=
+fi
+echo "=== paper_angle  $(date)  on $(hostname)  jobs=$JOBS  mode=$MODE"
+if [ "$MODE" = resume ]; then
+    echo "    ($SAVED exists: running only the grid points missing from trials.csv)"
+else
+    echo "    (no $SAVED: fresh run of all 60 grid points)"
+fi
+python run.py configs/paper_angle.yaml --jobs "$JOBS" $RESUME     # $RESUME unquoted: empty when fresh
 echo "=== done $(date)   (check usage afterwards with: seff $SLURM_JOB_ID)"

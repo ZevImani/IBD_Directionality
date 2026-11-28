@@ -17,7 +17,7 @@ The 2026-11-16 model:
 | `reproduce_gpu.sh`, 4-GPU variant | same | same | 43 min | `--gres=gpu:4 -c 5 --mem=7G -t 00:52:00 --export=ALL,JOBS=4` |
 | `emd_crlb.sh` | emd_crlb | 13.3 CPU-h measured (K = 2 one-core run predicted 11.1: load factor 1.2) | **40.8 min, 18.5 GiB measured** (24 workers, old code; new code modelled 37 min) | sapphire, 24 cores, 24 GB, 51 min |
 | `paper_main.sh` | paper_main (timed 2026-11-26: K = 2 run 430 s on one core, job 63819397) | 14.3 CPU-h (K = 2 run x 100 x 1.2) | 39.7 min modelled; **39.2 min, 14.76 GiB measured** (job 63825859, 28 workers) | sapphire, 28 cores, 19 GB (was 28), 51 min |
-| `paper_angle.sh` | paper_angle (not run yet; 60 tasks, K = 500) | 8.6 CPU-h, **modelled** (2026-11-28) from paper_main's K = 2 one-core run (63819397): N = 3k as timed, N = 300 minus `emd_exact`'s modelled share (upper bound with it: 11.1 CPU-h); x 250 (K) x 1.2 | 17.5 min on 40 workers (floor: one 960 s N = 3k task; upper bound 22.5 min); 20.7 GiB (paper_main's 0.7 + 0.5 per worker) | sapphire, 40 cores, 26 GB, 23 min |
+| `paper_angle.sh` | paper_angle (60 tasks, K = 500). Job 64386735 (40 workers, 23 min) timed out with the 30 N = 300 tasks done and none of the 30 N = 3k; the script now passes `--resume` whenever `logs/config.yaml` exists | Remaining 30 N = 3k tasks: ~7.3 CPU-h, **measured** per-trial cost at 16 workers (interactive 64536612, 2026-11-28): 1.8 s (150/50 mm), 1.6 s (5 mm), + 27 s one-off setup per worker | 32.4 min on 15 workers in two waves (927 s + 900 s of tasks, + 26 s start-up + 90 s plots), 7.95 GiB (measured, 16 workers) | sapphire, 15 cores, 10 GB (was 40 / 26 GB), 41 min (was 23) |
 | `cnn_capacity.sh` | cnn_capacity (ran 2026-11-28, job 64372883, 4 workers) | 581 s of tasks on 4 workers sharing 1 GPU (run.py 148 s; modelled 790 s on one worker) | 5.8 min, 8.0 GiB modelled; **4.3 min, 4.72 GiB measured** | iaifi_gpu, 1 A100, 4 cores, 6 GB (was 10), 6 min (was 12); `-c 1 --mem=3G -t 00:15:00` for one worker (modelled from this run) |
 | `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.08 CPU-h | ~4.0 min modelled; **4.7 min, 1.23 GiB measured** (job 64372939; 16–17 / 6 / 2 s per θ) | sapphire, 4 cores, 1.6 GB (was 2.2), 6 min (finer pitches: use `crlb.sh`'s 2.2 GB) |
 | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
@@ -33,6 +33,17 @@ The 2026-11-16 model:
 | `paper_main.sh` (63825859, 2026-11-26, 28 workers) | 39.7 min, 22 GiB | 39.2 min (run 38.2) | 14.76 GiB (15,472,700 KiB): `--mem` 28G → 19G | — |
 | `cnn_capacity.sh` (64372883, 2026-11-28, 4 workers, 1 A100-80GB) | 5.8 min, 8.0 GiB | 4.3 min (run 148 s; ~110 s start-up and plots) | 4.72 GiB (4,951,452 KiB): `--mem` 10G → 6G, `-t` 12 → 6 min | — |
 | `crlb_angle.sh` (64372939, 2026-11-28) | 4.0 min, ~1.7 GiB | 4.7 min | 1.23 GiB (1,292,780 KiB): `--mem` 2200M → 1600M, `-t` 6 min kept | — |
+| `paper_angle.sh` (64386735, 2026-11-28, 40 workers, holy8a30310) | 17.5 min, 20.7 GiB | **TIMEOUT** at 23:11: the 30 N = 300 tasks finished (135–320 s each), but none of the 30 N = 3k tasks did (1361 s each, so > 2.67 s per trial) | 17.0 GiB (17,774,416 KiB) | — |
+
+**Cost per trial at N = 3k against workers per node (sapphire, Xeon 8480CL; the same 7 methods: centroid ×2, `fnd_parab`, four `emd_sliced` variants with templates of up to 60k events; no `emd_exact`):**
+
+| Workers busy | Cost per trial | Source |
+|---|---|---|
+| 16 | 1.8 s at 150/50 mm, 1.6 s at 5 mm, + 27 s one-off per-worker setup | interactive 64536612 (2026-11-28, `--N 3000 --K 10 --jobs 16`: first wave 44.5–45.7 s per task, second wave 16.1–17.9 s) |
+| 28 | ~1.9 s (400–408 s per K = 200 task at 150/50 mm, 346–363 s at 5–25 mm) | `paper_main`, job 63825859 |
+| 40, then 30 | > 2.67 s (no task reached 500 trials in 1361 s) | `paper_angle`, job 64386735 |
+
+The cost per trial rises with the number of busy workers, probably from memory-bandwidth contention in the sliced-EMD sorts of the 60k-event templates (other jobs on a shared sapphire node add to it). So adding workers past about 16–28 does not shorten an N = 3k study in proportion, and a load factor fitted at one worker count doesn't transfer to another. To size another N = 3k study, take the per-trial cost measured at the worker count you will use. Interpolating up to 30+ workers is unsafe: in 64386735, reaching r = 2.2 s at 30 workers would need more than ~3.3 s during the 12 minutes at 40. Fewer workers in two waves also lets `--resume` keep the first wave if the job times out.
 
 The GPU job came in close to the model: the assumed 2.5× full-A100 / MIG speed-up is about right, perhaps slightly lower. The 2 h 20 min request leaves only about 15% headroom, so raise `-t` before increasing K. The CPU job's MaxRSS (7.05 GiB) is less than half its request, but `--mem` should **not** drop to 9 GB. sacct samples memory every 30 s, and `smearing` (the modelled 15.2 GB peak) ran for only 3 s, so its peak was almost certainly not sampled. 9 GB is enough only when `smearing` is left out.
 

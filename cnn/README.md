@@ -16,7 +16,7 @@ although the bound does not (see [orientation](#orientation-dependence)).
 
 ## Results: 150, 50 and 5 mm (`cnn_capacity`)
 
-Study `cnn_capacity` ([config](../configs/cnn_capacity.yaml)), Slurm job 64372883, 2026-11-28.
+Study `cnn_capacity` ([config](../configs/cnn_capacity.yaml)), Slurm job 64372883, 2026-11-28; rerun after the FND tie fix on interactive job 64386842 (1 worker, A100 MIG slice, 493 s).
 K = 200, N = 30–10⁴, θ_true 0 and 37°, the same samples for every method. Each number below is the
 CNN's Θ divided by the same-readout centroid's Θ, as the mean (range) over the 12 (N, θ) points:
 
@@ -32,8 +32,14 @@ CNN's Θ divided by the same-readout centroid's Θ, as the mean (range) over the
   since the centroid's η there is about 0.97.
 - There is no CNN-specific bias. The CNN's mean residual tracks the centroid's on the same draws:
   at 5 mm, N = 1k, θ = 0, both are about +0.8–1.0° from a shared-sample fluctuation.
-- This run's `fnd_parab` rows predate the tie-aware argmin (README issue 6) and are stale at
-  N ≤ 1k. Use the rerun of this study, or `paper_main_fnd`.
+- The rerun (job 64386842) reproduces the first run's centroid rows bit for bit. Its CNN rows
+  agree to < 10⁻⁴ in Θ, which is GPU nondeterminism (MIG slice vs full A100). Only FND moved.
+- FND / `centroid_disc` Θ after the tie fix is 1.25–1.61 at 150 mm, 1.77–2.27 at 50 mm and
+  2.9–6.2 at 5 mm, where bin = pitch is too fine (README issue 6).
+- At 5 mm, N ≤ 100, FND's θ̂ is nearly uniform on the circle (σ ≈ 75–85°). The summary's `bias`
+  column there (+43° at N = 30) means little: it is the circular mean of the residuals
+  (`dirreco/results.py` `_stats`), which is undefined for near-uniform residuals. The mean of the
+  wrapped residuals is −0 to +15°, ≤ 2.8σ.
 
 **Setup** (study `cnn_p50_check`, [config](../configs/cnn_p50_check.yaml), Slurm job 61354112):
 - Two ResNet50 models (small stem, 60 epochs, about 26 min each on an A100):

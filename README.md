@@ -202,6 +202,8 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 
 ## Studies
 
+**Retired as exploratory (decision 2026-11-28):** `capacity_exposure` (K = 25), `scaling` (20), `fnd_refine` (25), `smearing` (15), `phase_space` (5), `angle_sweep` (10), `emd_compare` (25) and `cnn_p50_check` (K = 1000, but its FND rows predate the tie fix). They won't be rerun. Their configs and results stay as the record behind the findings below, but paper numbers come from `paper_main`, `paper_main_fnd`, `paper_angle`, `cnn_capacity`, `emd_crlb` and `cnn_angle`. In all eight, the FND rows predate the tie-aware argmin (issue 6).
+
 | Config | Replaces (now in `archive/code/`) | Figures |
 |---|---|---|
 | `capacity_exposure` | `run_production_exposure_suite_v3_0` + `plot_final_paper_figures_v3_0` | capacity, exposure (Figs 3–4) |

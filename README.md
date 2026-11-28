@@ -224,7 +224,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `fnd_bins` | — (new; FND fine-pitch diagnosis, issue 6: histogram bin 10/25/50/150 mm and pitch, `normalise`, 900 mm grid, at pitch 1/5/10/50 mm, N = 1k–10k, θ_true = 0, K = 200, full circle) | bin_scan, capacity |
 | `fnd_landscape` | — (new; full-circle FND L(φ) at 1/5/10/50 mm, N = 1k/10k, K = 20, with single trials and the tied-minimum fraction) | landscape_N1000, landscape_N10000 |
 | `paper_main_fnd` | — (new; `paper_main`'s grid with FND and both centroids only, rerun after the tie-aware argmin (issue 6); supersedes `paper_main`'s `fnd_parab` rows) | capacity_cont |
-| `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`; not run yet) | angle, methods, methods_cont |
+| `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`. Half done: job 64386735 timed out on 2026-11-28 with N = 300 complete, and the N = 3000 half finishes with `--resume`) | angle, methods, methods_cont |
 | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
 | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
 | — | `compute_crlb_and_parabolic_v1_0` | now the `theta0` column of every run |

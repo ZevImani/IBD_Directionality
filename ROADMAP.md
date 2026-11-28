@@ -2,7 +2,7 @@
 
 Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKILL.md`). Findings live in the READMEs; this file tracks what's done, what's next, and what's blocked.
 
-**Last /emd-manage pass:** 2026-11-28 (`jobs`, second: landed `crlb_angle` and `cnn_capacity` (`2e67bcb`, `737de5c`), resized their scripts and wrote `configs/paper_angle.yaml` + `slurm/paper_angle.sh` (`5000a53`, `0a68fec`), retired the exploratory studies (`eb224a5`)). Earlier 2026-11-28: `FND fine pitch` (FND options `bin_mm`/`width_mm`/`normalise`, studies `fnd_bins` + `fnd_landscape`, commits `30f36ca`, `d0b3b24`; tie-aware argmin `a16cfaa`; `paper_main_fnd` rerun) and the first `jobs` pass (`cnn_capacity.sh`, `crlb_angle.sh`). Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
+**Last /emd-manage pass:** 2026-11-28 (`jobs`, third: `paper_angle` timed out half done. Added `run.py --resume` (`ce69319`, verified bit-identical) and resized `slurm/paper_angle.sh` from a measured timing (`9b96aae`). Tracked `fnd_landscape`'s landscape.csv (`7b7d0fd`).) Second `jobs` pass 2026-11-28: landed `crlb_angle` and `cnn_capacity` (`2e67bcb`, `737de5c`), resized their scripts, wrote `configs/paper_angle.yaml` + `slurm/paper_angle.sh` (`5000a53`, `0a68fec`), and retired the exploratory studies (`eb224a5`). Earlier 2026-11-28: `FND fine pitch` (`30f36ca`, `d0b3b24`, tie-aware argmin `a16cfaa`, `paper_main_fnd` rerun) and the first `jobs` pass. Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
 
 ## Pillars
 1. **Estimators, continuous vs cell readout**: centroid, FND, EMD/OT and CNN compared against the CRLB.
@@ -11,9 +11,9 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 4. **LDM generator**: generated IBD events keep the properties the analysis relies on (closure).
 
 ## Running / waiting on
-- **Submitted 2026-11-28:** `paper_angle` (job 64386735, sapphire, -c 40, 23 min). When it finishes:
+- **To submit: `sbatch slurm/paper_angle.sh`** (resumes automatically; 15 workers, 41 min, 10G). The first submission, job 64386735 (40 workers, 23 min), timed out on 2026-11-28. All 30 N = 300 tasks are complete in `trials.csv`; none of the 30 N = 3000 tasks finished, because at 40 workers a trial cost > 2.67 s against 1.8 s at 16 workers (`slurm/README.md`). If it times out again, resubmit the same command. When it finishes:
   - commit `results/studies/paper_angle/` (plots + logs) and write the flatness-in-θ result into the README (pillar 3);
-  - resize `slurm/paper_angle.sh` from `sacct -j 64386735 --format=Elapsed,MaxRSS` (its sizing is modelled; the N = 300 cost and the 1.2 load factor at 40 workers are the risks).
+  - check its N = 3000 task times against the 927 s / 800–900 s per task in the script header, and `sacct` MaxRSS against 10G.
 - Done 2026-11-28: `crlb_angle` (job 64372939, `2e67bcb`) and `cnn_capacity` (job 64372883, `737de5c`; post-tie-fix rerun on interactive job 64386842, `690bb04`).
 
 ## Next up
@@ -43,7 +43,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 
 ### Pillar 3
 - [x] `angle_sweep`: retired (2026-11-28). FND's 1–2° bias (README open issue 4) will be checked in `paper_angle`, which includes FND at 0–45°.
-- [~] **Headline angle study `configs/paper_angle.yaml`** (config `5000a53`, script `0a68fec`; submitted 2026-11-28 as job 64386735). Scope chosen 2026-11-28: N = 300 and 3000, no `emd_exact`, no CNN (see `cnn_angle`). Done = `results/studies/paper_angle/plots/angle.png` + summary committed and flatness in θ stated in the README. Original spec: θ_true from 0 to 45° in 5° steps, `same_samples: true`, pitches 150/50/5 mm, every shortlisted method, K ≥ 500. Report σ(θ) and bias(θ) relative to `centroid_cont`, as `cnn_angle` does. EMD shortlist: `emd_sliced` + `ref_mult: 20` and split-half.
+- [~] **Headline angle study `configs/paper_angle.yaml`** (config `5000a53`). Job 64386735 timed out with N = 300 done; the resume script (`9b96aae`) is still to be submitted. Scope chosen 2026-11-28: N = 300 and 3000, no `emd_exact`, no CNN (see `cnn_angle`). Done = `results/studies/paper_angle/plots/angle.png` + summary committed and flatness in θ stated in the README. Original spec: θ_true from 0 to 45° in 5° steps, `same_samples: true`, pitches 150/50/5 mm, every shortlisted method, K ≥ 500. Report σ(θ) and bias(θ) relative to `centroid_cont`, as `cnn_angle` does. EMD shortlist: `emd_sliced` + `ref_mult: 20` and split-half.
 - [x] CRLB vs angle at 100 and 150 mm (2026-11-28, job 64372939, `2e67bcb`). The cell-hop CRLB is flat: 125.97–126.07 at 100 mm and 116.84–117.06 at 150 mm (≤ 0.2%).
 - [x] `cnn_angle` at 50 mm, 0–45° (2026-11-25).
 
@@ -91,12 +91,12 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 - [x] `paper_main` K = 2 timing: 430 s on one core. The model held, and `slurm/paper_main.sh` is no longer provisional.
 - [x] `paper_main` usage (job 63825859): 39:13 wall, MaxRSS 14.76 GiB, so `--mem` went from 28G to 19G (`a7fb5cc`).
 - [x] `cnn_capacity.sh` resized from job 64372883 (4:19, 4.72 GiB → 6 min / 6G; `0a68fec`). `crlb_angle.sh` → 1600M.
-- [ ] `paper_angle.sh` sizing is modelled (8.6 CPU-h). Resize from `sacct -j 64386735` after it finishes.
+- [~] `paper_angle.sh` is now sized from a measured timing (interactive 64536612: 1.8 s per trial at 16 workers, MaxRSS 7.95 GiB). Confirm it with `sacct` on the resumed job. The cost per trial depends on load, so recheck it if a shared sapphire node runs slower.
 - [ ] `summary.csv` `bias` is the circular mean of the residuals, which is undefined when θ̂ is nearly uniform (FND at 5 mm, N ≤ 100: +43° at N = 30, while the wrapped linear mean is +5°). Consider a flag or NaN when the mean resultant length R is small, so such rows aren't quoted.
 
 ## Housekeeping
 - [x] First `/emd-manage audit` pass (2026-11-26): dirreco, cnn, ldm and pipeline. Fixes applied in commits `be1bb4b`–`e29216e`.
 - [x] `slurm/emd_crlb.sh` resized to 0:51/24G from job 63795499 (commit `3b8f966`). `reproduce_cpu.sh` and `crlb.sh` were resized too.
-- [ ] `run.py --resume`: a run that times out loses everything. Seeds are per task, so resuming from `trials.csv` would be exact.
+- [x] `run.py --resume` (2026-11-28, `ce69319`): keeps the grid points already in `trials.csv` and runs the rest, with the same seeds. Verified bit-identical on interactive job 64536612 (`paper_angle` at K = 2: half stripped plus a partial task, resumed). The first version's truncation guard re-serialised rows through pandas, which moved 2 values by 1 ulp; it now cuts the file as text.
 - [ ] Perf, not done: the discrete `HopLattice` and its 32 × S² argsort are rebuilt per zoom stage. FND's dense O(G²) loss could use only occupied bins (bit-exact for integer counts). Both matter only if cell-hop EMD or FND at 1 mm turns out to be the bottleneck.
 - [ ] `ldm/submit_sample.sh` duplicates `submit_eval.sh`'s generation stage without the `test_sampler.py` guard. Drop it or add the guard.

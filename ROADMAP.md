@@ -2,7 +2,7 @@
 
 Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKILL.md`). Findings live in the READMEs; this file tracks what's done, what's next, and what's blocked.
 
-**Last /emd-manage pass:** 2026-11-28 (`FND fine pitch`: FND options `bin_mm`/`width_mm`/`normalise`, studies `fnd_bins` + `fnd_landscape`, README issue 6 diagnosed; commits `30f36ca`, `d0b3b24`). Earlier 2026-11-28: `jobs` (read paper_main, CNN training and LDM regeneration; wrote `cnn_capacity.sh`, `crlb_angle.sh`). Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
+**Last /emd-manage pass:** 2026-11-28 (`FND fine pitch`: FND options `bin_mm`/`width_mm`/`normalise`, studies `fnd_bins` + `fnd_landscape`, README issue 6 diagnosed; commits `30f36ca`, `d0b3b24`; then the tie-aware argmin `a16cfaa` and the `paper_main_fnd` rerun). Earlier 2026-11-28: `jobs` (read paper_main, CNN training and LDM regeneration; wrote `cnn_capacity.sh`, `crlb_angle.sh`). Previous: 2026-11-26 (first pass: reviews of emd_crlb and the LDM closure, a four-area audit, and paper_main prepared).
 
 ## Pillars
 1. **Estimators, continuous vs cell readout**: centroid, FND, EMD/OT and CNN compared against the CRLB.
@@ -23,7 +23,9 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - `fnd_landscape` shows the mechanism: the mean L(φ) is fine, but single trials at fine bins are Poisson coincidence noise. `normalise` changes nothing, and neither does a 900 mm grid at 1–5 mm.
   - The +94° bias at 1 mm, N = 100 comes from `np.argmin` breaking ties toward the scan start.
   - The angle study is unblocked as far as FND goes. Its FND entry should follow the decision below.
-- [ ] **Tie-aware argmin** (needed now that FND stays in at bin = pitch). Tie signatures in `paper_main`'s `fnd_parab` (θ̂ exactly on a whole or half degree): 20–45% of trials at N = 100 at **every** pitch (the coarse grids have flat integer plateaus), 4–15% at N = 300, 1–4.5% at N = 1k, and about 0 at N ≥ 3k. EMD methods: 0 of 48,400, so a shared fix leaves them unchanged. Fix location: `dirreco/methods/template.py` (`refine_min` and the two `argmin` calls in `estimate`). Take the centre of the tied set. This is a numerical change for FND wherever ties occur (N ≤ 1k at every pitch). It needs reruns of `paper_main` (FND rows), `angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure`, `cnn_p50_check`, `cnn_capacity` and `smoke`, or a check that no trial in them ties.
+- [x] **Tie-aware argmin** (2026-11-28, commit `a16cfaa`; FND rerun `paper_main_fnd`, job 64375235). Tied minima resolve to the centre of the tied run. FND's bias at 1 mm, N = 100 went from +94° to −1°, and its efficiency is unchanged. EMD is unchanged, since its losses never tie.
+  - **Still stale (predate the fix): the FND rows** of `paper_main` (use `paper_main_fnd`), `angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure` and `cnn_p50_check`, and **`cnn_capacity` (job 64372883, running now)**. Its FND rows at N ≤ 1k need a rerun before they are quoted; the CNN and centroid rows are fine.
+  - The headline pitch figure should take FND from `paper_main_fnd`.
 - [ ] **Paper-quality reruns**: `capacity_exposure`, `scaling`, `fnd_refine`, `smearing` and `phase_space` are at K = 5–25, some with ±15° windows. `paper_main` replaces most of them. It has landed (`d6698e7`), so decide which still need their own rerun.
 - [x] **Headline study `paper_main`** ran at K = 200 (2026-11-26, job 63825859, 39:13 on 28 cores, MaxRSS 14.76 GiB; results committed in `d6698e7`). `emd_sliced_t20` matches the centroid at η ≈ 0.9–1.1 in continuous readout, in line with `emd_crlb`. Split-half `emd_sliced` and `emd_exact` sit at η ≈ 0.4–0.6. In cell-hop readout at 100–150 mm, `emd_sliced_disc_t20` stays near `centroid_disc` (η 0.53–0.67 vs 0.56–0.71). The findings still have to be written into `README.md`.
 - [ ] **`cnn_capacity`**: all five checkpoints exist (2026-11-26; validation p5_cont 0.98–0.99× centroid, p150_disc about 1.0×, p150_cont 1.05–1.09×). The script is ready (`slurm/cnn_capacity.sh`). Done = `results/studies/cnn_capacity/` summary plus `capacity_cont`/`capacity_disc` at K = 200.
@@ -83,7 +85,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 ## Verification owed (compute node)
 - [x] `selftest_emd`: ALL PASS (2026-11-26, job 63819397, `354e6f9`), including check 1's cached template sort (difference exactly 0). `emd_sliced_t20` at N = 10k now takes 4.3 s per estimate.
 - [x] Smoke without the geomloss methods (Sinkhorn ×3, `mmd_energy`), 1 core, job 63819397: all 12 methods run, and θ_true = 30° is recovered with the right sign. `theta0` matches `crlb.csv`.
-- [ ] Full smoke including the geomloss methods on a GPU node. Nothing this pass touched them, so this is low priority. The CNN gating (`c70ea5d`) is exercised by the first `cnn_capacity` run.
+- [x] Full smoke including the geomloss methods on a GPU node (2026-11-28, job 64375235, after the tie fix): all 16 methods run, and θ_true = 30° is recovered with the right sign. The CNN gating (`c70ea5d`) is still exercised only by the first `cnn_capacity` run.
 - [x] `paper_main` K = 2 timing: 430 s on one core. The model held, and `slurm/paper_main.sh` is no longer provisional.
 - [x] `paper_main` usage (job 63825859): 39:13 wall, MaxRSS 14.76 GiB, so `--mem` went from 28G to 19G (`a7fb5cc`).
 - [ ] `cnn_capacity.sh` sizing is modelled: resize from `sacct` after its first run.

@@ -274,10 +274,22 @@ These are carried over from the old README; the details are in `archive/README_2
    - Validation: on Gaussian displacements the continuous bound equals `theta0` to 0.2% at every pitch, as it must.
 4. **FND has a 1–2° bias** in Max's 360° sweep. Rerun `angle_sweep` to check it with the new convention.
 5. **The audit used unpaired data.** `archive/audit/w1_audit_output.txt` Parts 2–4 loaded `fid_captures.npy` alone, so their numbers are invalid.
-6. **FND fails at fine pitch (new, `emd_compare`).**
-   - At Δx = 5 and 1 mm, `fnd_parab` gives σ ≈ 8° at both N = 1k and N = 10k, with a bias of about −1°. Every other method improves roughly as 1/√N.
-   - At 150 and 50 mm FND behaves normally.
-   - Suspects: the ±15° 1° scan grid and parabolic refinement when the histograms are very sparse (ρ ≪ 1). Check this before using FND numbers at fine pitch.
+6. **FND at fine pitch: the histogram bin, not the pitch (diagnosed 2026-11-28, `fnd_bins` + `fnd_landscape`, interactive job 64375235).**
+   - *Symptom* (`paper_main`, full circle, K = 200): FND's efficiency relative to the continuous centroid, (Θ_centroid/Θ_FND)², falls with pitch: about 0.28 at 150 mm, 0.20 at 50 mm, 0.13 at 25 mm, 0.06 at 10 mm, 0.03 at 5 mm and 0.01 at 1 mm. It is flat in N at every pitch. The earlier "σ ≈ 8° floor" at 1–5 mm in `emd_compare` was the ±15° window: θ̂ was nearly uniform on it.
+   - *Cause: FND bins at the pitch.* With the event sample held fixed (veto and N set by the pitch) and only the histogram bin changed (`bin_mm`), the efficiency depends on the bin alone and hardly on the pitch:
+
+     | FND bin | 10 mm | 25 mm | 50 mm | 150 mm | = pitch |
+     |---|---|---|---|---|---|
+     | pitch 1 mm | 0.05–0.08 | 0.13–0.16 | 0.20–0.23 | 0.09–0.13 | 0.007–0.011 |
+     | pitch 5 mm | 0.05–0.06 | 0.10–0.14 | 0.14–0.20 | 0.08–0.09 | 0.03 |
+     | pitch 10 mm | (= pitch) | 0.11–0.15 | 0.19–0.23 | 0.09–0.11 | 0.05–0.07 |
+     | pitch 50 mm | 0.06–0.08 | 0.12–0.15 | (= pitch) | 0.08–0.11 | 0.20–0.27 |
+
+     The ranges cover N = 1k/3k/10k at θ_true = 0, K = 200. The best bin is about 50 mm at every pitch, and even there FND reaches only about 0.2 of the centroid's efficiency (`fnd_bins/plots/bin_scan.png`).
+   - *Mechanism* (`fnd_landscape/plots/landscape_N*.png`). The mean L(φ) is smooth, with its minimum at φ = 0 at every pitch, but single trials at fine bins are dominated by noise that is uncorrelated from one degree to the next. At low occupancy L² ≈ n_in + n_ref − 2·(number of coincident events), and that coincidence count is Poisson noise. The 1° step rms of single-trial L(φ), as a fraction of the mean depth, is 0.97 (1 mm, N = 1k), 0.12 (1 mm, 10k), 0.14 (5 mm, 1k) and 0.02 (5 mm, 10k). With 50 mm bins the single trials are smooth. The mean curve shows no lattice or quantisation structure: the residual ripple is 2% of the depth at 1 mm, N = 10k, which is the per-trial noise divided by √20.
+   - *Ruled out:* `normalise` (dividing by in-grid counts) gives identical numbers. A 900 mm grid (`width_mm`) is identical at 1 and 5 mm, so events leaving the grid don't matter. At 10 and 50 mm it differs only because doubling the width moves the origin between a bin edge and a bin centre.
+   - *Ties.* At 1 mm, N = 100, the integer loss is flat over many φ, and `np.argmin` takes the first φ of the scan. θ̂ = −φ therefore skews positive: 145 of 200 trials have θ̂ > 0, which gives the "+94° bias". It also gives +8° at 1 mm, N = 1k. In `fnd_landscape`, 1 trial in 20 is tied at N = 1k and none at 10k. A tie-aware argmin (centre of the tied set) would remove the skew, but it changes FND numbers, so it is not applied yet.
+   - *For the paper:* FND as defined (bin = pitch) is a histogram estimator whose resolution is lost as the pitch shrinks. That is a property of the estimator, not a bug. Below about 25 mm its numbers mean "bin too fine". With a decoupled bin it is still at most about 0.2 of the centroid's efficiency.
 7. **The CNN doesn't beat the centroid at 50 mm (new, `cnn_p50_check`, K = 2000 per N).** Details and figures are in [cnn/README.md](cnn/README.md#results-so-far-50-mm-pitch).
    - With exact positions it is 1–2% worse than the continuous centroid. With cell readout it is 1–2% better than the discrete centroid. Both centroids already sit at their CRLB.
    - **Orientation (`cnn_angle`, 0–45°).** The cell-hop CRLB is flat with angle (138.4–138.5; `python -m dirreco.fisher --theta ...` → `results/crlb/crlb_angle.csv`).

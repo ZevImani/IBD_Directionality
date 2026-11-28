@@ -11,10 +11,10 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 4. **LDM generator**: generated IBD events keep the properties the analysis relies on (closure).
 
 ## Running / waiting on
-- **To submit (user, 2026-11-28):** `sbatch slurm/paper_angle.sh` (modelled 17.5 min on 40 cores; -t 23 min) and `sbatch slurm/cnn_capacity.sh` (the post-tie-fix rerun; 6 min). When they finish:
-  - commit `results/studies/{paper_angle,cnn_capacity}/` (plots + logs), and update `cnn/README.md`'s `cnn_capacity` FND note;
-  - resize `slurm/paper_angle.sh` from `sacct` (its sizing is modelled; the N = 300 cost and the 1.2 load factor at 40 workers are the risks).
-- `crlb_angle` (job 64372939) and the first `cnn_capacity` run (job 64372883) finished 2026-11-28 and are committed (`2e67bcb`, `737de5c`).
+- **Submitted 2026-11-28:** `paper_angle` (job 64386735, sapphire, -c 40, 23 min). When it finishes:
+  - commit `results/studies/paper_angle/` (plots + logs) and write the flatness-in-θ result into the README (pillar 3);
+  - resize `slurm/paper_angle.sh` from `sacct -j 64386735 --format=Elapsed,MaxRSS` (its sizing is modelled; the N = 300 cost and the 1.2 load factor at 40 workers are the risks).
+- Done 2026-11-28: `crlb_angle` (job 64372939, `2e67bcb`) and `cnn_capacity` (job 64372883, `737de5c`; post-tie-fix rerun on interactive job 64386842, `690bb04`).
 
 ## Next up
 ### Pillar 1
@@ -29,7 +29,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - The headline pitch figure should take FND from `paper_main_fnd`.
 - [x] **Paper-quality reruns: none.** Decision 2026-11-28: the K = 5–25 studies (and the stale-FND ones) are retired as exploratory, with no reruns (README Studies note, `eb224a5`).
 - [x] **Headline study `paper_main`** ran at K = 200 (2026-11-26, job 63825859, 39:13 on 28 cores, MaxRSS 14.76 GiB; results committed in `d6698e7`). `emd_sliced_t20` matches the centroid at η ≈ 0.9–1.1 in continuous readout, in line with `emd_crlb`. Split-half `emd_sliced` and `emd_exact` sit at η ≈ 0.4–0.6. In cell-hop readout at 100–150 mm, `emd_sliced_disc_t20` stays near `centroid_disc` (η 0.53–0.67 vs 0.56–0.71). The findings still have to be written into `README.md`.
-- [~] **`cnn_capacity`** ran at K = 200 (2026-11-28, job 64372883, `737de5c`; `cnn/README.md`). CNN/centroid Θ: cell readout 1.006 (150 mm), 0.988 (50); exact positions 1.073 (150), 1.039 (50), 0.975 (5 mm, about at the CRLB). No CNN-specific bias. Only the FND rows are stale (pre-tie-fix), so it is rerun with `sbatch slurm/cnn_capacity.sh`. Earlier: all five checkpoints exist (2026-11-26; validation p5_cont 0.98–0.99× centroid, p150_disc about 1.0×, p150_cont 1.05–1.09×). The script is ready (`slurm/cnn_capacity.sh`). Done = `results/studies/cnn_capacity/` summary plus `capacity_cont`/`capacity_disc` at K = 200.
+- [x] **`cnn_capacity`** ran at K = 200 (2026-11-28, job 64372883, `737de5c`; `cnn/README.md`). CNN/centroid Θ: cell readout 1.006 (150 mm), 0.988 (50); exact positions 1.073 (150), 1.039 (50), 0.975 (5 mm, about at the CRLB). No CNN-specific bias. Rerun after the tie fix on interactive job 64386842 (`690bb04`): centroid rows bit-identical, CNN within 10⁻⁴, FND updated. **Done.** Earlier: all five checkpoints exist (2026-11-26; validation p5_cont 0.98–0.99× centroid, p150_disc about 1.0×, p150_cont 1.05–1.09×). The script is ready (`slurm/cnn_capacity.sh`). Done = `results/studies/cnn_capacity/` summary plus `capacity_cont`/`capacity_disc` at K = 200.
 
 ### Pillar 2
 - [~] Per-pitch bounds in every figure: `capacity`, `methods` and `scaling` now draw the CRLB of each method's readout (commit `3f1b87c`). Still open:
@@ -43,7 +43,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 
 ### Pillar 3
 - [x] `angle_sweep`: retired (2026-11-28). FND's 1–2° bias (README open issue 4) will be checked in `paper_angle`, which includes FND at 0–45°.
-- [~] **Headline angle study `configs/paper_angle.yaml`** (config `5000a53`, script `0a68fec`, 2026-11-28; **waiting on submission**). Scope chosen 2026-11-28: N = 300 and 3000, no `emd_exact`, no CNN (see `cnn_angle`). Done = `results/studies/paper_angle/plots/angle.png` + summary committed and flatness in θ stated in the README. Original spec: θ_true from 0 to 45° in 5° steps, `same_samples: true`, pitches 150/50/5 mm, every shortlisted method, K ≥ 500. Report σ(θ) and bias(θ) relative to `centroid_cont`, as `cnn_angle` does. EMD shortlist: `emd_sliced` + `ref_mult: 20` and split-half.
+- [~] **Headline angle study `configs/paper_angle.yaml`** (config `5000a53`, script `0a68fec`; submitted 2026-11-28 as job 64386735). Scope chosen 2026-11-28: N = 300 and 3000, no `emd_exact`, no CNN (see `cnn_angle`). Done = `results/studies/paper_angle/plots/angle.png` + summary committed and flatness in θ stated in the README. Original spec: θ_true from 0 to 45° in 5° steps, `same_samples: true`, pitches 150/50/5 mm, every shortlisted method, K ≥ 500. Report σ(θ) and bias(θ) relative to `centroid_cont`, as `cnn_angle` does. EMD shortlist: `emd_sliced` + `ref_mult: 20` and split-half.
 - [x] CRLB vs angle at 100 and 150 mm (2026-11-28, job 64372939, `2e67bcb`). The cell-hop CRLB is flat: 125.97–126.07 at 100 mm and 116.84–117.06 at 150 mm (≤ 0.2%).
 - [x] `cnn_angle` at 50 mm, 0–45° (2026-11-25).
 
@@ -91,7 +91,8 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 - [x] `paper_main` K = 2 timing: 430 s on one core. The model held, and `slurm/paper_main.sh` is no longer provisional.
 - [x] `paper_main` usage (job 63825859): 39:13 wall, MaxRSS 14.76 GiB, so `--mem` went from 28G to 19G (`a7fb5cc`).
 - [x] `cnn_capacity.sh` resized from job 64372883 (4:19, 4.72 GiB → 6 min / 6G; `0a68fec`). `crlb_angle.sh` → 1600M.
-- [ ] `paper_angle.sh` sizing is modelled (8.6 CPU-h). Resize from `sacct` after its first run.
+- [ ] `paper_angle.sh` sizing is modelled (8.6 CPU-h). Resize from `sacct -j 64386735` after it finishes.
+- [ ] `summary.csv` `bias` is the circular mean of the residuals, which is undefined when θ̂ is nearly uniform (FND at 5 mm, N ≤ 100: +43° at N = 30, while the wrapped linear mean is +5°). Consider a flag or NaN when the mean resultant length R is small, so such rows aren't quoted.
 
 ## Housekeeping
 - [x] First `/emd-manage audit` pass (2026-11-26): dirreco, cnn, ldm and pipeline. Fixes applied in commits `be1bb4b`–`e29216e`.

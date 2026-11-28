@@ -17,11 +17,12 @@ The 2026-11-16 model:
 | `reproduce_gpu.sh`, 4-GPU variant | same | same | 43 min | `--gres=gpu:4 -c 5 --mem=7G -t 00:52:00 --export=ALL,JOBS=4` |
 | `emd_crlb.sh` | emd_crlb | 13.3 CPU-h measured (K = 2 one-core run predicted 11.1: load factor 1.2) | **40.8 min, 18.5 GiB measured** (24 workers, old code; new code modelled 37 min) | sapphire, 24 cores, 24 GB, 51 min |
 | `paper_main.sh` | paper_main (timed 2026-11-26: K = 2 run 430 s on one core, job 63819397) | 14.3 CPU-h (K = 2 run x 100 x 1.2) | 39.7 min modelled; **39.2 min, 14.76 GiB measured** (job 63825859, 28 workers) | sapphire, 28 cores, 19 GB (was 28), 51 min |
-| `cnn_capacity.sh` | cnn_capacity (not run yet) | 790 s on one worker, **modelled** (2026-11-28): 50/150 mm from `cnn_p50_check` (61354112, same full-circle FND); 5 mm = FND at 50 mm + 160 ms G² floor + 15 ms CNN, untimed | 5.8 min on 4 workers sharing 1 GPU; 8.0 GiB host modelled | iaifi_gpu, 1 A100, 4 cores, 10 GB, 12 min (7.5 min x headroom for the untimed 5 mm cost; `-c 1 --mem=4G -t 00:19:00` for one worker) |
-| `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.07 CPU-h | ~4.0 min from measured per-pitch times (crlb.txt, job 61359345: 14 / 6 / 2 s per θ); memory as `crlb.sh` | sapphire, 4 cores, 2.2 GB, 6 min |
+| `paper_angle.sh` | paper_angle (not run yet; 60 tasks, K = 500) | 8.6 CPU-h, **modelled** (2026-11-28) from paper_main's K = 2 one-core run (63819397): N = 3k as timed, N = 300 minus `emd_exact`'s modelled share (upper bound with it: 11.1 CPU-h); x 250 (K) x 1.2 | 17.5 min on 40 workers (floor: one 960 s N = 3k task; upper bound 22.5 min); 20.7 GiB (paper_main's 0.7 + 0.5 per worker) | sapphire, 40 cores, 26 GB, 23 min |
+| `cnn_capacity.sh` | cnn_capacity (ran 2026-11-28, job 64372883, 4 workers) | 581 s of tasks on 4 workers sharing 1 GPU (run.py 148 s; modelled 790 s on one worker) | 5.8 min, 8.0 GiB modelled; **4.3 min, 4.72 GiB measured** | iaifi_gpu, 1 A100, 4 cores, 6 GB (was 10), 6 min (was 12); `-c 1 --mem=3G -t 00:15:00` for one worker (modelled from this run) |
+| `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.08 CPU-h | ~4.0 min modelled; **4.7 min, 1.23 GiB measured** (job 64372939; 16–17 / 6 / 2 s per θ) | sapphire, 4 cores, 1.6 GB (was 2.2), 6 min (finer pitches: use `crlb.sh`'s 2.2 GB) |
 | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
 
-**Measured on the first full runs (2026-11-16/17, `seff`):**
+**Measured on the first full runs (2026-11-16 to 11-28, `seff`/`sacct`):**
 
 | Job | Expected | Wall time | Peak memory | CPU efficiency |
 |---|---|---|---|---|
@@ -30,6 +31,8 @@ The 2026-11-16 model:
 | `crlb.sh` (61356541; 61359345) | ~4 min, 1.8 GB | 3.8 min; 4.8 min | 1.71 GiB; 1.26 GiB | — |
 | `emd_crlb` (2026-11-26, interactive 63795499 step 1, 24 workers) | 33 min, 20.4 GB | 40.8 min (run 40.0) | 18.5 GiB | — |
 | `paper_main.sh` (63825859, 2026-11-26, 28 workers) | 39.7 min, 22 GiB | 39.2 min (run 38.2) | 14.76 GiB (15,472,700 KiB): `--mem` 28G → 19G | — |
+| `cnn_capacity.sh` (64372883, 2026-11-28, 4 workers, 1 A100-80GB) | 5.8 min, 8.0 GiB | 4.3 min (run 148 s; ~110 s start-up and plots) | 4.72 GiB (4,951,452 KiB): `--mem` 10G → 6G, `-t` 12 → 6 min | — |
+| `crlb_angle.sh` (64372939, 2026-11-28) | 4.0 min, ~1.7 GiB | 4.7 min | 1.23 GiB (1,292,780 KiB): `--mem` 2200M → 1600M, `-t` 6 min kept | — |
 
 The GPU job came in close to the model: the assumed 2.5× full-A100 / MIG speed-up is about right, perhaps slightly lower. The 2 h 20 min request leaves only about 15% headroom, so raise `-t` before increasing K. The CPU job's MaxRSS (7.05 GiB) is less than half its request, but `--mem` should **not** drop to 9 GB. sacct samples memory every 30 s, and `smearing` (the modelled 15.2 GB peak) ran for only 3 s, so its peak was almost certainly not sampled. 9 GB is enough only when `smearing` is left out.
 

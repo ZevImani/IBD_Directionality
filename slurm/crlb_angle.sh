@@ -12,20 +12,26 @@
 #   The default K = 4,8,12 adds crlb_cont_K4/K12 columns that the 50 mm file (run with --K 8) lacked;
 #   crlb_cont (= K8) and crlb_disc, the columns the figure uses, do not depend on K.
 #
-# Requests = ~1.25 x MEASURED per-pitch times (2026-11-28):
+# MEASURED 2026-11-28 (job 64372939, default PITCHES and THETAS, sapphire holy8a24105, 4 cores):
+#   Elapsed 00:04:40 = 280 s; per theta 50 mm 16-17 s, 100 mm 6 s, 150 mm 2 s (the model below used 14 / 6 / 2).
+#   MaxRSS 1,292,780 KiB = 1.23 GiB.
+#   Time: 280 s x 1.29 = 6 min: kept. Memory: 1.23 GiB x 1.25 = 1.54 GiB (1578 MiB) -> 1600M (was 2200M,
+#   crlb.sh's value; crlb.sh peaked higher, 1.71 GiB, probably from its 0-25 mm pitches, which this job skips).
+#   Both requests are for 50/100/150 mm. Finer pitches (larger grids) were not measured here: for
+#   PITCHES with 5 or 1 mm use crlb.sh's sizing at least (--mem=2200M) and add time per theta.
+#
+# The model the first request came from (2026-11-28):
 #   Per theta, per pitch, default K, sapphire, 4 cores: results/crlb/crlb.txt from crlb.sh job 61359345:
 #     50 mm 14 s, 100 mm 6 s, 150 mm 2 s -> 22 s per theta (the 50 mm theta sweep in 63475321, --K 8,
 #     took 5-6 s per theta, so K = 12 is most of the 14 s).
 #   10 theta x 22 s = 220 s, + ~1 s per theta for the rotated copy of the 9M-event pool, + ~10 s imports
-#   and loading (63475321 steps .1/.2, probably the 50 mm sweep: 66-67 s for ~57 s of work) = ~4.0 min
-#   x 1.25 = 5.0 -> 6 min (rounded up; the same as crlb.sh).
-#   Memory: crlb.sh MaxRSS 1.26-1.71 GiB (61359345, 61356541) on the full pool; the theta sweep steps
-#   1.16-1.25 GiB. The rotated copy (9M x 2 x 8 B = 0.14 GB, at most ~3 alive) fits inside the larger value:
-#   1.71 GiB x 1.25 = 2.14 GiB -> 2200M, as crlb.sh.
+#   and loading = ~4.0 min x 1.25 = 5.0 -> 6 min (rounded up; the same as crlb.sh).
+#   Memory: crlb.sh MaxRSS 1.26-1.71 GiB (61359345, 61356541); the theta sweep steps 1.16-1.25 GiB
+#   -> 1.71 GiB x 1.25 = 2200M, as crlb.sh.
 #SBATCH -J crlb_angle
 #SBATCH -p sapphire
 #SBATCH -c 4
-#SBATCH --mem=2200M
+#SBATCH --mem=1600M
 #SBATCH -t 00:06:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL

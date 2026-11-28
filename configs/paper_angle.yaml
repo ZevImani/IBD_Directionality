@@ -1,0 +1,43 @@
+# Headline angle study (Paper C, pillar 3): is every shortlisted method flat in theta_true relative
+# to the cell lattice? theta_true = 0-45 deg in 5-deg steps covers every orientation: the square
+# lattice repeats every 90 deg and is mirror-symmetric about 0 and 45. same_samples: true reuses
+# the K draws at every angle, so differences between angles are paired. Reported as sigma(theta)
+# and bias(theta) relative to the same-readout centroid (figure `angle`, as in cnn_angle).
+# Paper-quality: K = 500, full-circle searches only.
+#   python run.py configs/paper_angle.yaml --jobs 48        (CPU only)
+#   sbatch slurm/paper_angle.sh
+#
+# Choices (2026-11-28, /emd-manage jobs pass):
+#   - N = 300 and 3000 only: angle effects are read as ratios to the centroid, and two N values
+#     separate a small-N effect from an asymptotic one. N = 10k would cost ~4x the whole study.
+#   - Methods and settings are paper_main's, so these are the same estimators. emd_exact is left out
+#     (it is a small-N cross-check, not an orientation probe, and ~70% of the cost at N <= 1k).
+#   - Cell-hop EMD from 50 mm up only (min_pitch 50), as in paper_main.
+#   - CNN: not here (its 2M-event holdout would cap every method's pool); see cnn_angle.
+#   - Every theta_true is on the 5-deg coarse scan grid, as in paper_main (0 and 30), so grid
+#     alignment is the same at every angle.
+#   - The CRLB vs angle is in results/crlb/crlb_angle.csv (50/100/150 mm, job 64372939); the figure
+#     draws it. There is no 5 mm row there (continuous CRLB at 5 mm: results/crlb/crlb.csv).
+# seed 16: unused by any other study.
+name: paper_angle
+seed: 16
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [300, 3000]
+  theta_true: {start: 0, stop: 45, step: 5}
+  same_samples: true
+  K: 500
+methods:
+  centroid_cont:       {type: centroid, discrete: false}
+  centroid_disc:       {type: centroid, discrete: true}
+  fnd_parab:           {type: fnd, scan: [-180, 179, 1], refine: parabolic}
+  # continuous readout
+  emd_sliced:          {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic}
+  emd_sliced_t20:      {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  # cell-hop readout (forward-modelled template)
+  emd_sliced_disc:     {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50}
+  emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
+plots:
+  - {figure: angle}                                  # Theta, ratio and relative bias vs theta_true, per (pitch, N)
+  - {figure: methods, ref: centroid_disc}            # pooled over angles
+  - {figure: methods, name: methods_cont, ref: centroid_cont}

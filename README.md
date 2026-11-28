@@ -293,7 +293,7 @@ These are carried over from the old README; the details are in `archive/README_2
    - *For the paper:* FND as defined (bin = pitch) is a histogram estimator whose resolution is lost as the pitch shrinks. That is a property of the estimator, not a bug. Below about 25 mm its numbers mean "bin too fine". With a decoupled bin it is still at most about 0.2 of the centroid's efficiency.
 7. **The CNN doesn't beat the centroid at 50 mm (new, `cnn_p50_check`, K = 2000 per N).** Details and figures are in [cnn/README.md](cnn/README.md#results-so-far-50-mm-pitch).
    - With exact positions it is 1–2% worse than the continuous centroid. With cell readout it is 1–2% better than the discrete centroid. Both centroids already sit at their CRLB.
-   - **Orientation (`cnn_angle`, 0–45°).** The cell-hop CRLB is flat with angle (138.4–138.5; `python -m dirreco.fisher --theta ...` → `results/crlb/crlb_angle.csv`).
+   - **Orientation (`cnn_angle`, 0–45°).** The cell-hop CRLB is flat with angle (138.4–138.5 at 50 mm; `python -m dirreco.fisher --theta ...` → `results/crlb/crlb_angle.csv`). It is flat at coarser pitch too (2026-11-28, job 64372939): 125.97–126.07 at 100 mm and 116.84–117.06 at 150 mm, a spread of at most 0.2% over 0–45°. The continuous CRLB has no angle dependence by construction.
      - The CNN's Θ varies by about ±3% with angle, irregularly. The network is not exactly rotation-equivariant.
      - It also has a relative bias of up to +0.15° that depends on angle and doesn't shrink with N. That is a systematic floor which would matter at N ≳ 10⁶.
    - Still open: 5 mm.

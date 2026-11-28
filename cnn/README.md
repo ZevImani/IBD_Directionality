@@ -133,7 +133,7 @@ Always pass `--name p<pitch>_<cont|disc>`. Without it, `train.py` uses `<arch>_p
 | `p50_e60` | 50 mm | continuous | 60 | `cnn_p50_check`, `cnn_angle`, `cnn_capacity` |
 | `p50_disc` | 50 mm | discrete (cell hops) | 60 | `cnn_p50_check`, `cnn_angle`, `cnn_capacity` |
 | `p50_e20` | 50 mm | continuous | 20 | nothing (the earlier 20-epoch run) |
-| `p5_cont`, `p150_cont`, `p150_disc` | 5 / 150 mm | as named | — | `cnn_capacity`; **not trained yet** (planned 2026-11-26) |
+| `p5_cont`, `p150_cont`, `p150_disc` | 5 / 150 mm | as named | 60 | `cnn_capacity` (trained 2026-11-26: p150 jobs 63825877/63825892, 16.5 min each; p5_cont job 63825937, 5 h 05 min, 47.6 GB GPU peak) |
 
 All were trained with N ∈ [30, 10⁴] and holdout 2,000,000.
 

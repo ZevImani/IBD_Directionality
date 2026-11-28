@@ -1,0 +1,42 @@
+name: paper_main_fnd
+seed: 15
+sweep:
+  pitch_mm:
+  - 150
+  - 100
+  - 50
+  - 25
+  - 10
+  - 5
+  - 1
+  N:
+  - 100
+  - 300
+  - 1000
+  - 3000
+  - 10000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_parab:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+plots:
+- figure: capacity
+  name: capacity_cont
+  methods:
+  - fnd_parab
+  ref: centroid_cont

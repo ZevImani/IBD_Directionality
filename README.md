@@ -110,7 +110,7 @@ Because the per-trial estimates are stored, new figures of merit don't require a
 | `type` | Options | Notes |
 |---|---|---|
 | `centroid` | `discrete` | atan2 of the mean displacement. `discrete: true` snaps vertex and capture to cell centres |
-| `fnd` | `scan`, `refine` | Frobenius norm of 2D count-histogram differences (Max's "continuous FND") |
+| `fnd` | `scan`, `refine`, `bin_mm`, `width_mm`, `normalise` | Frobenius norm of 2D count-histogram differences (Max's "continuous FND"). Events rotated off the grid are dropped. Diagnostic options (issue 6; defaults reproduce the plain FND bit for bit): `bin_mm` = histogram bin, decoupled from the pitch (the sample still follows the pitch); `width_mm` = grid width (450); `normalise` = divide both histograms by their in-grid counts |
 | `emd_paired` | `scan`, `refine` | Max's "W1 proxy" mean‖R(φ)mᵢ − rᵢ‖ with **random index pairing**. An upper bound, not W1 |
 | `emd_exact` | `scan`, `refine`, `unbalanced` (null \| `partial` \| `kr`), `mass` (0.9), `lam` (mm), `max_N` (2000), `discrete` | **New.** Exact 2D W1 (POT network simplex). `kr` = exact unbalanced W1 (Kantorovich–Rubinstein: create/destroy mass at `lam` per unit). `partial` = exact partial OT moving only `mass`. `discrete: true` = cell-hop readout (see EMD notes); accepts `ref_mult` |
 | `emd_sinkhorn` | `scan`, `refine`, `p` (1\|2), `blur` (mm), `scaling` (0.9), `debias`, `reach` (mm), `device`, `backend` | **New.** Entropic W_p / Sinkhorn divergence (geomloss, GPU). `reach: <mm>` = unbalanced (KL marginals) |
@@ -217,6 +217,8 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `emd_crlb` | — (new; EMD vs centroid vs CRLB, like for like: continuous and cell-hop readout, split-half and 20N templates, full-circle scan, K = 200, θ_true 0 and 30°; `sbatch slurm/emd_crlb.sh`) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
 | `paper_main` | — (new; headline study: centroid ×2, `fnd_parab`, `emd_sliced` split-half and 20N template, continuous and cell-hop (≥ 50 mm), `emd_exact` N ≤ 1k; pitch 1–150 mm (7 values), N = 100–10⁴, θ_true 0 and 30°, K = 200, full-circle searches; `sbatch slurm/paper_main.sh`; ran 2026-11-26, job 63825859) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
 | `cnn_capacity` | — (new; CNN cont/disc vs centroids/FND at 150, 50, 5 mm; **not run yet**; all five checkpoints exist as of 2026-11-26; submit with `sbatch slurm/cnn_capacity.sh`) | capacity_cont, capacity_disc |
+| `fnd_bins` | — (new; FND fine-pitch diagnosis, issue 6: histogram bin 10/25/50/150 mm and pitch, `normalise`, 900 mm grid, at pitch 1/5/10/50 mm, N = 1k–10k, θ_true = 0, K = 200, full circle) | bin_scan, capacity |
+| `fnd_landscape` | — (new; full-circle FND L(φ) at 1/5/10/50 mm, N = 1k/10k, K = 20, with single trials and the tied-minimum fraction) | landscape_N1000, landscape_N10000 |
 | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
 | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
 | — | `compute_crlb_and_parabolic_v1_0` | now the `theta0` column of every run |

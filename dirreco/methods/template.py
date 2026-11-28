@@ -127,12 +127,41 @@ class ScanMethod(Method):
 @register("fnd")
 class FND(ScanMethod):
     """Frobenius norm of the difference of 2D count histograms on the detector grid
-    (continuous displacements, re-binned after each rotation)."""
+    (continuous displacements, re-binned after each rotation). Events that leave the grid
+    are dropped. At low occupancy (rho << 1) the integer loss is flat over many phi, and
+    argmin breaks ties toward the start of the scan (README open issue 6).
+
+    Diagnostic options (defaults reproduce the plain FND bit for bit):
+      bin_mm:    histogram bin width, decoupled from the detector pitch (default: the pitch).
+                 The event sample (veto cut, N) still follows the pitch, so runs stay paired.
+      width_mm:  histogram grid width (default: the detector width, 450 mm).
+      normalise: divide both histograms by their in-grid counts before the norm."""
+
+    def __init__(self, bin_mm=None, width_mm=None, normalise=False, **kw):
+        super().__init__(**kw)
+        self.bin_mm, self.width_mm, self.normalise = bin_mm, width_mm, bool(normalise)
+
+    def loss_options(self):
+        if self.bin_mm is None and self.width_mm is None and not self.normalise:
+            return ()
+        return (self.bin_mm, self.width_mm, self.normalise)
+
+    def _grid(self, geom):
+        if self.bin_mm is None and self.width_mm is None:
+            return geom
+        from ..data import Geometry
+        g = Geometry(float(self.bin_mm or geom.pitch), float(self.width_mm or geom.width))
+        if abs(g.width / g.pitch - g.grid_size) > 1e-9:
+            raise ValueError(f"fnd: width {g.width:g} mm is not a multiple of bin {g.pitch:g} mm")
+        return g
 
     def loss(self, meas, ref, geom):
+        geom = self._grid(geom)
         G2 = geom.grid_size ** 2
         r = ref.disp
         H_ref = geom.hist(r[:, 0], r[:, 1]).ravel()
+        if self.normalise:
+            H_ref = H_ref / max(H_ref.sum(), 1.0)
         x, y = meas.disp[:, 0], meas.disp[:, 1]
         out = []
         for ph in _chunks(self.phis, max(len(x), G2)):
@@ -140,6 +169,8 @@ class FND(ScanMethod):
             b = geom.bin_index(rx, ry)
             b = np.where(b >= 0, b + (np.arange(len(ph)) * G2)[:, None], -1)
             H = np.bincount(b[b >= 0], minlength=len(ph) * G2).reshape(len(ph), G2)
+            if self.normalise:
+                H = H / np.maximum(H.sum(axis=1, keepdims=True), 1.0)
             out.append(np.sqrt(((H - H_ref[None, :]) ** 2).sum(axis=1)))
         return np.concatenate(out)
 

@@ -565,27 +565,84 @@ def pair(run, a="fnd_parab", b="fnd_sine", N=None):
 
 
 @figure("landscape")
-def landscape(run, methods=None):
-    """Min-max normalised loss L(phi) (mean +/- std over trials), one panel per pitch."""
+def landscape(run, methods=None, N=None, trials=0):
+    """Min-max normalised loss L(phi) (mean +/- std over trials), one panel per pitch.
+    N: which sample size to show (default: the first in the file). trials: also draw the first
+    `trials` single-trial curves, each min-max normalised on its own. The legend gives the
+    fraction of trials whose minimum is tied (several phi share the smallest loss)."""
     L = run.landscape
     if L is None:
         raise ValueError("landscape figure needs landscape.csv (config kind: landscape)")
+    N = int(L["N"].iloc[0]) if N is None else int(N)
+    L = L[L.N == N]
     ms = _methods(L, methods)
     ps = _pitches(L)
     fig, axes = plt.subplots(1, len(ps), figsize=(6.2 * len(ps), 4.8), sharey=True, squeeze=False)
     for ax, p in zip(axes[0], ps):
         for i, m in enumerate(ms):
-            g = L[(L.pitch_mm == p) & (L.method == m)].groupby("phi")["loss"]
+            Lm = L[(L.pitch_mm == p) & (L.method == m)]
+            g = Lm.groupby("phi")["loss"]
             mu, sd = g.mean(), g.std()
             rng = (mu.max() - mu.min()) or 1.0
             y, e = (mu - mu.min()) / rng, sd / rng
+            mins = Lm.groupby("trial")["loss"].transform("min")
+            tied = ((Lm.loss == mins).groupby(Lm.trial).sum() > 1).mean()
             mk, ls = STYLES[i % len(STYLES)]
-            ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8, label=m)
+            ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8,
+                    label=f"{m} (ties {tied:.0%})")
             ax.fill_between(mu.index, y - e, y + e, color=f"C{i}", alpha=0.15)
-        N = int(L[L.pitch_mm == p]["N"].iloc[0])
+            for t in sorted(Lm.trial.unique())[:trials]:
+                c = Lm[Lm.trial == t].sort_values("phi")
+                r = (c.loss.max() - c.loss.min()) or 1.0
+                ax.plot(c.phi, (c.loss - c.loss.min()) / r, color=f"C{i}", lw=0.5, alpha=0.5)
         ax.set(title=f"{plabel(p)}, N={N:,}", xlabel=r"trial rotation $\phi$ [deg]")
     axes[0][0].set_ylabel(r"normalised loss $\tilde L(\phi)$")
     axes[0][0].legend(fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+@figure("bin_scan")
+def bin_scan(run, ref="centroid_cont", extra=()):
+    """FND efficiency relative to `ref`, (Theta_ref / Theta_fnd)^2, vs the histogram bin width
+    (option bin_mm; the pitch when unset). One panel per pitch, one line per N. Only plain FND
+    variants (no width_mm / normalise) form the lines; methods named in `extra` are drawn as
+    open markers at their own bin."""
+    s = run.summary
+    specs = run.config.get("methods", {})
+
+    def is_fnd(m):
+        return specs.get(m, {}).get("type", m) == "fnd"
+
+    plain = [m for m in dict.fromkeys(s.method) if is_fnd(m) and m not in extra
+             and not specs[m].get("width_mm") and not specs[m].get("normalise")]
+    ps = _pitches(s)
+    fig, axes = plt.subplots(1, len(ps), figsize=(4.6 * len(ps), 4.2), sharey=True, squeeze=False)
+    for ax, p in zip(axes[0], ps):
+        sp = s[s.pitch_mm == p]
+        for j, n in enumerate(sorted(sp.N.unique())):
+            sn = sp[sp.N == n]
+            th_ref = sn[sn.method == ref].Theta
+            if th_ref.empty:
+                continue
+            th_ref = float(th_ref.iloc[0])
+            pts = sorted((float(specs[m].get("bin_mm") or p), float(sn[sn.method == m].Theta.iloc[0]))
+                         for m in plain if (sn.method == m).any())
+            pts = sorted(dict(pts).items())
+            if pts:
+                b, th = zip(*pts)
+                ax.plot(b, (th_ref / np.array(th)) ** 2, marker=STYLES[j % len(STYLES)][0],
+                        color=f"C{j}", lw=1.6, label=f"N={int(n):,}")
+            for k, m in enumerate(extra):
+                if (sn.method == m).any():
+                    th = float(sn[sn.method == m].Theta.iloc[0])
+                    ax.plot(float(specs[m].get("bin_mm") or p), (th_ref / th) ** 2, ls="none",
+                            marker="osD^v"[k % 5], mfc="none", color=f"C{j}", ms=9,
+                            label=m if j == 0 else None)
+        ax.axvline(p, color="gray", ls=":", lw=1)
+        ax.set(xscale="log", title=plabel(p), xlabel="FND bin width [mm]")
+    axes[0][0].set_ylabel(rf"$(\Theta_{{\rm {ref.replace('_', ' ')}}}/\Theta_{{\rm FND}})^2$")
+    axes[0][0].legend(fontsize=8)
     fig.tight_layout()
     return fig
 

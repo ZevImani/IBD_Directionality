@@ -1,0 +1,26 @@
+# FND at fine pitch, diagnosis (README open issue 6). paper_main shows FND's efficiency falling
+# with pitch (eta ~ 0.28 at 150 mm down to 0.01 at 1 mm), flat in N. Here the histogram bin is
+# decoupled from the detector pitch (bin_mm) while the event sample (veto cut, N) still follows
+# the pitch, so every variant sees the same K draws. Also tests the two other leads: events
+# leaving the 450 mm grid (width_mm: 900) and the unnormalised count loss (normalise).
+#   python run.py configs/fnd_bins.yaml --jobs 6          (CPU, ~1 core-hour)
+# seed 13: unused by any other study.
+name: fnd_bins
+seed: 13
+sweep:
+  pitch_mm: [50, 10, 5, 1]
+  N: [1000, 3000, 10000]
+  theta_true: [0]
+  K: 200
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  fnd:       {type: fnd, scan: [-180, 179, 1], refine: parabolic}                  # bin = pitch (paper_main's fnd_parab)
+  fnd_norm:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, normalise: true}
+  fnd_w900:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, width_mm: 900}
+  fnd_b10:   {type: fnd, scan: [-180, 179, 1], refine: parabolic, bin_mm: 10}
+  fnd_b25:   {type: fnd, scan: [-180, 179, 1], refine: parabolic, bin_mm: 25}
+  fnd_b50:   {type: fnd, scan: [-180, 179, 1], refine: parabolic, bin_mm: 50}
+  fnd_b150:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, bin_mm: 150}
+plots:
+  - {figure: bin_scan, ref: centroid_cont, extra: [fnd_norm, fnd_w900]}
+  - {figure: capacity, name: capacity, methods: [fnd, fnd_norm, fnd_w900, fnd_b25, fnd_b150], ref: centroid_cont}

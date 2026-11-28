@@ -12,8 +12,28 @@ not meaningfully better. With exact positions it is 1–2% worse than the contin
 the detector's cell readout it is 1–2% better than the discrete centroid. Both CNNs are about 2×
 better than FND. At this pitch the mean displacement seems to carry essentially all the direction
 information. The CNN's performance and bias vary with the direction relative to the cell lattice,
-although the bound does not (see [orientation](#orientation-dependence)). 5 mm has not been
-trained yet (`configs/cnn_capacity.yaml`).
+although the bound does not (see [orientation](#orientation-dependence)).
+
+## Results: 150, 50 and 5 mm (`cnn_capacity`)
+
+Study `cnn_capacity` ([config](../configs/cnn_capacity.yaml)), Slurm job 64372883, 2026-11-28.
+K = 200, N = 30–10⁴, θ_true 0 and 37°, the same samples for every method. Each number below is the
+CNN's Θ divided by the same-readout centroid's Θ, as the mean (range) over the 12 (N, θ) points:
+
+| Pitch | `cnn_cont` / `centroid_cont` | `cnn_disc` / `centroid_disc` |
+|---|---|---|
+| 150 mm | 1.073 (1.004–1.125) | 1.006 (0.961–1.030) |
+| 50 mm | 1.039 (1.005–1.084) | 0.988 (0.958–1.010) |
+| 5 mm | 0.975 (0.942–1.000) | — (no 5 mm cell model; cell readout at 5 mm ≈ continuous) |
+
+- With cell readout, the CNN matches the discrete centroid at both coarse pitches. With exact
+  positions it is 4–7% worse than the centroid at 50–150 mm.
+- At 5 mm it is about 2.5% better than the centroid, which puts it at about the continuous CRLB,
+  since the centroid's η there is about 0.97.
+- There is no CNN-specific bias. The CNN's mean residual tracks the centroid's on the same draws:
+  at 5 mm, N = 1k, θ = 0, both are about +0.8–1.0° from a shared-sample fluctuation.
+- This run's `fnd_parab` rows predate the tie-aware argmin (README issue 6) and are stale at
+  N ≤ 1k. Use the rerun of this study, or `paper_main_fnd`.
 
 **Setup** (study `cnn_p50_check`, [config](../configs/cnn_p50_check.yaml), Slurm job 61354112):
 - Two ResNet50 models (small stem, 60 epochs, about 26 min each on an A100):

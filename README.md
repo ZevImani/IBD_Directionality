@@ -216,7 +216,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `cnn_angle` | — (new; CNN vs centroid over θ_true = 0–45° at 50 mm, same samples at every angle; results in `cnn/README.md`) | angle, methods |
 | `emd_crlb` | — (new; EMD vs centroid vs CRLB, like for like: continuous and cell-hop readout, split-half and 20N templates, full-circle scan, K = 200, θ_true 0 and 30°; `sbatch slurm/emd_crlb.sh`) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
 | `paper_main` | — (new; headline study: centroid ×2, `fnd_parab`, `emd_sliced` split-half and 20N template, continuous and cell-hop (≥ 50 mm), `emd_exact` N ≤ 1k; pitch 1–150 mm (7 values), N = 100–10⁴, θ_true 0 and 30°, K = 200, full-circle searches; `sbatch slurm/paper_main.sh`; ran 2026-11-26, job 63825859) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
-| `cnn_capacity` | — (new; CNN cont/disc vs centroids/FND at 150, 50, 5 mm; **not run yet**; all five checkpoints exist as of 2026-11-26; submit with `sbatch slurm/cnn_capacity.sh`) | capacity_cont, capacity_disc |
+| `cnn_capacity` | — (new; CNN cont/disc vs centroids/FND at 150, 50, 5 mm, K = 200; ran 2026-11-28, job 64372883; results in `cnn/README.md`; FND rows of that run predate the tie fix) | capacity_cont, capacity_disc |
 | `fnd_bins` | — (new; FND fine-pitch diagnosis, issue 6: histogram bin 10/25/50/150 mm and pitch, `normalise`, 900 mm grid, at pitch 1/5/10/50 mm, N = 1k–10k, θ_true = 0, K = 200, full circle) | bin_scan, capacity |
 | `fnd_landscape` | — (new; full-circle FND L(φ) at 1/5/10/50 mm, N = 1k/10k, K = 20, with single trials and the tied-minimum fraction) | landscape_N1000, landscape_N10000 |
 | `paper_main_fnd` | — (new; `paper_main`'s grid with FND and both centroids only, rerun after the tie-aware argmin (issue 6); supersedes `paper_main`'s `fnd_parab` rows) | capacity_cont |
@@ -296,7 +296,7 @@ These are carried over from the old README; the details are in `archive/README_2
    - **Orientation (`cnn_angle`, 0–45°).** The cell-hop CRLB is flat with angle (138.4–138.5 at 50 mm; `python -m dirreco.fisher --theta ...` → `results/crlb/crlb_angle.csv`). It is flat at coarser pitch too (2026-11-28, job 64372939): 125.97–126.07 at 100 mm and 116.84–117.06 at 150 mm, a spread of at most 0.2% over 0–45°. The continuous CRLB has no angle dependence by construction.
      - The CNN's Θ varies by about ±3% with angle, irregularly. The network is not exactly rotation-equivariant.
      - It also has a relative bias of up to +0.15° that depends on angle and doesn't shrink with N. That is a systematic floor which would matter at N ≳ 10⁶.
-   - Still open: 5 mm.
+   - **150 and 5 mm (`cnn_capacity`, 2026-11-28, job 64372883, K = 200).** With cell readout the CNN matches the discrete centroid at 150 mm (Θ ratio 1.006, range 0.96–1.03). With exact positions it is 4–7% worse at 50–150 mm. At 5 mm it is 2.5% better, which is at about the continuous CRLB. See `cnn/README.md`.
 8. **EMD reaches the CRLB only with a large template (new, `emd_crlb`, 2026-11-26, interactive job 63795499, K = 200, θ_true 0 and 30°, full-circle zoom).**
    η = (Θ_CRLB/Θ)², averaged over N = 100–10⁴ and both angles. The bound is from `results/crlb/crlb.csv`: continuous for the continuous methods, cell-hop for `*_disc`. Single grid points scatter by about ±0.15 (σ_err ≈ 5% in Θ at K = 200).
 

@@ -34,12 +34,14 @@ The 2026-11-16 model:
 | `cnn_capacity.sh` (64372883, 2026-11-28, 4 workers, 1 A100-80GB) | 5.8 min, 8.0 GiB | 4.3 min (run 148 s; ~110 s start-up and plots) | 4.72 GiB (4,951,452 KiB): `--mem` 10G → 6G, `-t` 12 → 6 min | — |
 | `crlb_angle.sh` (64372939, 2026-11-28) | 4.0 min, ~1.7 GiB | 4.7 min | 1.23 GiB (1,292,780 KiB): `--mem` 2200M → 1600M, `-t` 6 min kept | — |
 | `paper_angle.sh` (64386735, 2026-11-28, 40 workers, holy8a30310) | 17.5 min, 20.7 GiB | **TIMEOUT** at 23:11: the 30 N = 300 tasks finished (135–320 s each), but none of the 30 N = 3k tasks did (1361 s each, so > 2.67 s per trial) | 17.0 GiB (17,774,416 KiB) | — |
+| `paper_angle.sh` resume (64537940, 2026-11-28, 15 workers, holy8a24111) | 32.4 min, 7.95 GiB | 28.7 min (run 27.7): the 30 N = 3k tasks took 817–860 s at 150/50 mm in wave 1, 802–823 s (50 mm) and 741–752 s (5 mm) in wave 2 | 7.80 GiB (8,182,728 KiB) | — |
 
 **Cost per trial at N = 3k against workers per node (sapphire, Xeon 8480CL; the same 7 methods: centroid ×2, `fnd_parab`, four `emd_sliced` variants with templates of up to 60k events; no `emd_exact`):**
 
 | Workers busy | Cost per trial | Source |
 |---|---|---|
 | 16 | 1.8 s at 150/50 mm, 1.6 s at 5 mm, + 27 s one-off per-worker setup | interactive 64536612 (2026-11-28, `--N 3000 --K 10 --jobs 16`: first wave 44.5–45.7 s per task, second wave 16.1–17.9 s) |
+| 15 | 1.58–1.66 s at 150/50 mm, 1.48–1.50 s at 5 mm (after the 27 s setup) | `paper_angle` resume, job 64537940 |
 | 28 | ~1.9 s (400–408 s per K = 200 task at 150/50 mm, 346–363 s at 5–25 mm) | `paper_main`, job 63825859 |
 | 40, then 30 | > 2.67 s (no task reached 500 trials in 1361 s) | `paper_angle`, job 64386735 |
 

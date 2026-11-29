@@ -8,6 +8,10 @@
 #   only the grid points missing from trials.csv and a resubmission never wipes finished work. Otherwise it
 #   starts a fresh run. To start over on purpose, move the old folder aside first (by hand).
 #
+# Done (2026-11-28): the resumed job 64537940 finished the 30 N = 3000 tasks in 28:42 (run 27.7 min),
+#   MaxRSS 7.80 GiB, so the 41 min / 10G below had 1.4x / 1.3x headroom. The task times beat the model:
+#   817-860 s at 150/50 mm and 741-752 s at 5 mm, against 927 / 900 / 800 s (slurm/README.md).
+#
 # Status (2026-11-28): the first submission, job 64386735 (40 workers, -t 23 min, holy8a30310), hit TIMEOUT
 #   at 23:11. All 30 N = 300 tasks finished (135-320 s each; their rows are in trials.csv). None of the 30
 #   N = 3000 tasks finished: each ran 1361 s without completing 500 trials, so > 2.67 s per trial.

@@ -1,0 +1,87 @@
+name: paper_angle
+seed: 16
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 300
+  - 3000
+  theta_true:
+    start: 0
+    stop: 45
+    step: 5
+  same_samples: true
+  K: 500
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_parab:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+  emd_sliced:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+  emd_sliced_t20:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+  emd_sliced_disc:
+    type: emd_sliced
+    discrete: true
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    min_pitch: 50
+  emd_sliced_disc_t20:
+    type: emd_sliced
+    discrete: true
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    min_pitch: 50
+    ref_mult: 20
+plots:
+- figure: angle
+- figure: methods
+  ref: centroid_disc
+- figure: methods
+  name: methods_cont
+  ref: centroid_cont

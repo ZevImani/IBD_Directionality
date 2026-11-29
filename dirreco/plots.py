@@ -181,30 +181,40 @@ def _method_style(run, label):
 def _paired_sigmas(t, methods, ref, n_boot, rng):
     """t: trials at one (pitch, N), all theta_true. Residuals are centred per (theta_true, method)
     so angles pool, then sigma (ddof=1) per method and sigma/sigma_ref, each with a 95% interval
-    from resampling the same trials for every method (paired bootstrap)."""
+    from a paired bootstrap that resamples trial indices, keeping each trial's rows at every angle
+    together. With sweep.same_samples the angles reuse the same events (continuous-readout
+    residuals are then identical across angles), so resampling (angle, trial) rows independently
+    would make the intervals too narrow by up to sqrt(n_angles). K counts the finite residuals."""
+    import pandas as pd
     t = t.copy()
     t["res"] = wrap(t["theta_hat"] - t["theta_true"])
     t["res"] -= t.groupby(["theta_true", "method"])["res"].transform("mean")
     w = t.pivot_table(index=["theta_true", "trial"], columns="method", values="res")
-    idx = rng.integers(0, len(w), (n_boot, len(w)))
+    ths, trs = np.unique(t["theta_true"]), np.unique(t["trial"])
+    w = w.reindex(pd.MultiIndex.from_product([ths, trs], names=["theta_true", "trial"]))
+    idx = rng.integers(0, len(trs), (n_boot, len(trs)))
 
-    def sig(x):  # x: (..., K) with NaN for missing
+    def cube(m):  # (n_angles, n_trials)
+        return w[m].to_numpy().reshape(len(ths), len(trs))
+
+    def sig(x):  # x: (n_angles, n_trials) or (n_angles, n_boot, n_trials), NaN = missing
+        x = np.moveaxis(x, 0, -2)
+        x = x.reshape(*x.shape[:-2], -1)
         n = np.sum(np.isfinite(x), axis=-1)
         return np.sqrt(np.nansum(x ** 2, axis=-1) / np.maximum(n - 1, 1))
     out = {}
-    r = w[ref].to_numpy() if ref in w else None
+    r = cube(ref) if ref in w else None
     for m in methods:
         if m not in w:
             continue
-        x = w[m].to_numpy()
-        s, sb = sig(x), sig(x[idx])
-        row = dict(sigma=s, sigma_lo=np.percentile(sb, 2.5), sigma_hi=np.percentile(sb, 97.5),
+        x = cube(m)
+        sb = sig(x[:, idx])
+        row = dict(sigma=sig(x), sigma_lo=np.percentile(sb, 2.5), sigma_hi=np.percentile(sb, 97.5),
                    K=int(np.isfinite(x).sum()))
         if r is not None:
             ok = np.isfinite(x) & np.isfinite(r)
-            xo, ro = x[ok], r[ok]
-            io = rng.integers(0, ok.sum(), (n_boot, ok.sum()))
-            rb = sig(xo[io]) / sig(ro[io])
+            xo, ro = np.where(ok, x, np.nan), np.where(ok, r, np.nan)
+            rb = sig(xo[:, idx]) / sig(ro[:, idx])
             row.update(ratio=sig(xo) / sig(ro), ratio_lo=np.percentile(rb, 2.5), ratio_hi=np.percentile(rb, 97.5))
         out[m] = row
     return out

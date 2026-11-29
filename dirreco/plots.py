@@ -17,6 +17,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402,F401
 from matplotlib.lines import Line2D  # noqa: E402
 
 from .data import wrap  # noqa: E402
@@ -479,6 +480,144 @@ def crlb(run, methods=None, theta=None):
     fig.suptitle(rf"Efficiency vs the Cramer-Rao bound, $\theta_{{\rm true}} = {th:g}^\circ$", y=1.0)
     fig.tight_layout(rect=(0, 0.06, 1, 0.99))
     fig.legend(handles=h, loc="lower center", ncol=min(len(h), 5), fontsize=8.5)
+    return fig
+
+
+PITCH_KIND_COLORS = {"centroid": "#2a78d6", "emd_sliced": "#eb6834", "fnd": "#1baf7a",
+                     "emd_exact": "#6250d6", "cnn": "#eda100"}
+PITCH_KIND_MARKERS = {"centroid": "s", "emd_sliced": "o", "fnd": "^", "emd_exact": "D", "cnn": "P"}
+
+
+@figure("pitch")
+def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
+    """Headline pitch figure: every method vs pitch at fixed N, one row per readout (continuous,
+    cell), one column per N. Trials are pooled over theta_true (residuals centred per angle) with
+    95% paired-bootstrap CIs over trials (_paired_sigmas). Under sweep.same_samples the angles
+    reuse the same events, so pooling adds no information for continuous readout and only a
+    little for cell readout; the CIs account for this.
+    per='usable':   eta = (Theta_CRLB / Theta)^2 against the CRLB of the row's readout
+                    (_crlb_bound; the cell row falls back to the continuous CRLB below 50 mm, where
+                    the pool can't resolve the cell-hop bound, so eta there is a lower limit).
+    per='ratio':    sigma / sigma of the centroid with the same readout, paired on the same trials
+                    within the method's own study. This cancels the sample-to-sample scatter that
+                    eta shares with the centroid (about +-10% per point at K = 200).
+    per='exposure': Theta_tot = sigma * sqrt(n_total) [deg sqrt(recorded events)], lower = fewer
+                    recorded events; grey: the row's CRLB / sqrt(eff). This folds in the veto loss.
+    sources: {method: study} takes that method's trials from another run, e.g. fnd_parab from
+    paper_main_fnd (rerun after the tie fix, different seed); its ratio uses that run's centroid.
+    Colour = estimator, dashed/hollow = large template (ref_mult > 1)."""
+    import pandas as pd
+    from . import results
+    if run.trials is None:
+        raise ValueError("needs trials (per-trial estimates); legacy tables have none")
+    if per not in ("usable", "ratio", "exposure"):
+        raise ValueError(f"per must be 'usable', 'ratio' or 'exposure', not {per!r}")
+    sources = dict(sources or {})
+    runs = {m: results.load_run(src) for m, src in sources.items()}
+    ms = _methods(run.summary, methods) + [m for m in sources if not methods or m in methods]
+    ms = list(dict.fromkeys(ms))
+
+    def src(m):
+        return runs.get(m, run)
+
+    def spec(m):
+        return dict((src(m).config.get("methods", {}) or {}).get(m) or {})
+
+    def kind(m):
+        typ = spec(m).get("type", m)
+        return typ if typ in PITCH_KIND_COLORS else "other"
+
+    styles = {m: _method_style(src(m), m) for m in ms}
+
+    def centroid_of(m):  # the centroid with m's readout in m's own study
+        r = src(m)
+        for c in r.config.get("methods", {}):
+            if _method_style(r, c) == ("centroid", styles[m][1]):
+                return c
+        return None
+
+    rng = np.random.default_rng(0)
+    rows = []
+    for m in ms:
+        ref = centroid_of(m) if per == "ratio" else None
+        t = src(m).trials
+        if "sweep_var" in t and (t["sweep_var"] == "N").any():
+            t = t[t["sweep_var"] == "N"]
+        t = t[t.method.isin([m, ref])]
+        for (p, n), g in t.groupby(["pitch_mm", "N"]):
+            v = _paired_sigmas(g, [m], ref, n_boot, rng).get(m)
+            if v and (g.method == m).any():
+                rows.append(dict(method=m, pitch_mm=p, N=n, n_total=g["n_total"].iloc[0],
+                                 eff=g["eff"].iloc[0], **v))
+    st = pd.DataFrame(rows)
+    Ns = sorted(st["N"].unique()) if N is None else [n for n in N if n in set(st["N"])]
+    readouts = ("continuous", "discrete")
+    fig, axes = plt.subplots(2, len(Ns), figsize=(4.4 * len(Ns), 7.6), squeeze=False, sharex=True, sharey="row")
+    for i, ro in enumerate(readouts):
+        for j, n in enumerate(Ns):
+            ax = axes[i, j]
+            d0 = st[st.N == n]
+            ps = np.array(sorted(d0["pitch_mm"].unique()), float)
+            if per == "exposure":
+                cb = np.array([_crlb_bound(p, ro)[0] for p in ps])
+                eff = d0.groupby("pitch_mm")["eff"].first().reindex(ps).to_numpy()
+                ax.plot(ps, cb / np.sqrt(eff), color="#52514e", lw=1.3, ls="-" if ro == "discrete" else ":")
+            else:
+                ax.axhline(1.0, color="#52514e", lw=1.2)
+            for m in [m for m in ms if styles[m][1] == ro]:
+                d = d0[d0.method == m].sort_values("pitch_mm")
+                if d.empty or (per == "ratio" and styles[m][0] == "centroid"):
+                    continue
+                if per == "exposure":
+                    f = np.sqrt(d["n_total"].to_numpy())
+                    y, lo, hi = d["sigma"] * f, d["sigma_lo"] * f, d["sigma_hi"] * f
+                elif per == "ratio":
+                    if "ratio" not in d:
+                        continue
+                    y, lo, hi = d["ratio"], d["ratio_lo"], d["ratio_hi"]
+                else:
+                    b = np.array([_crlb_bound(p, ro)[0] for p in d["pitch_mm"]])
+                    f = np.sqrt(d["N"].to_numpy())
+                    y, lo, hi = [(b / (d[c] * f)) ** 2 for c in ("sigma", "sigma_hi", "sigma_lo")]
+                k, big = kind(m), int(spec(m).get("ref_mult", 1)) > 1
+                c = PITCH_KIND_COLORS.get(k, "#7f7f7f")
+                ax.errorbar(d["pitch_mm"], y, yerr=[y - lo, hi - y], color=c, marker=PITCH_KIND_MARKERS.get(k, "v"),
+                            ms=5, lw=1.7, capsize=2, ls="--" if big else "-", mfc="white" if big else c, mew=1.4,
+                            label=m)
+            ax.set(xscale="log", yscale="log")
+            for axis in (ax.xaxis, ax.yaxis):  # plain numbers, not 1.7x10^0
+                axis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.yaxis.set_minor_formatter(matplotlib.ticker.FuncFormatter(
+                lambda v, _: f"{v:g}" if per == "ratio" and f"{v:.2g}"[-1] in "1235" else ""))
+            if i == 0:
+                ax.set_title(f"N = {n:g}")
+            if j == 0:
+                rl = "continuous readout" if ro == "continuous" else "cell readout"
+                yl = {"usable": r"$\eta = (\Theta_{\rm CRLB}/\Theta)^2$",
+                      "ratio": r"$\sigma_\theta / \sigma_\theta$(centroid, same readout)",
+                      "exposure": r"$\sigma_\theta\sqrt{n_{\rm total}}$ [deg]"}[per]
+                ax.set_ylabel(f"{yl}\n{rl}")
+            if i == 1:
+                ax.set_xlabel(r"pitch $\Delta x$ [mm]")
+        h, lab = [], []
+        for ax in axes[i]:
+            for hh, ll in zip(*ax.get_legend_handles_labels()):
+                if ll not in lab:
+                    h.append(hh)
+                    lab.append(ll)
+        if per == "ratio":
+            bl = "centroid_cont" if ro == "continuous" else "centroid_disc"
+        else:
+            bl = ("CRLB / $\\sqrt{\\epsilon}$" if per == "exposure" else "CRLB") + \
+                 (" (cell-hop $\\geq$ 50 mm, continuous below)" if ro == "discrete" else " (continuous)")
+        h.append(Line2D([], [], color="#52514e", lw=1.3, ls=":" if per == "exposure" and ro == "continuous" else "-"))
+        lab.append(bl)
+        axes[i, -1].legend(h, lab, fontsize=7.5, loc="upper left" if per == "exposure" else "best")
+    th = ", ".join(f"{x:g}" for x in sorted(run.trials["theta_true"].unique()))
+    title = {"usable": "Efficiency vs pitch", "ratio": "Error relative to the centroid vs pitch",
+             "exposure": "Error per recorded event vs pitch"}[per]
+    fig.suptitle(title + rf" (pooled $\theta_{{\rm true}}$ = {th}$^\circ$; 95% CI)", y=1.0)
+    fig.tight_layout()
     return fig
 
 

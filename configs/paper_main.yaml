@@ -41,3 +41,7 @@ plots:
   - {figure: crlb, name: crlb_th30, theta: 30}
   - {figure: capacity, name: capacity_cont, methods: [fnd_parab, emd_sliced, emd_sliced_t20, emd_exact], ref: centroid_cont}
   - {figure: capacity, name: capacity_disc, methods: [fnd_parab, emd_sliced_disc, emd_sliced_disc_t20], ref: centroid_disc}
+  # headline pitch figures; FND from paper_main_fnd (rerun after the tie fix, README issue 6)
+  - {figure: pitch, name: pitch_eta, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
+  - {figure: pitch, name: pitch_ratio, per: ratio, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
+  - {figure: pitch, name: pitch_exposure, per: exposure, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}

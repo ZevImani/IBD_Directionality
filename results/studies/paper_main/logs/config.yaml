@@ -117,3 +117,17 @@ plots:
   - emd_sliced_disc
   - emd_sliced_disc_t20
   ref: centroid_disc
+- figure: pitch
+  name: pitch_eta
+  N: [100, 1000, 10000]
+  sources: {fnd_parab: paper_main_fnd}
+- figure: pitch
+  name: pitch_ratio
+  per: ratio
+  N: [100, 1000, 10000]
+  sources: {fnd_parab: paper_main_fnd}
+- figure: pitch
+  name: pitch_exposure
+  per: exposure
+  N: [100, 1000, 10000]
+  sources: {fnd_parab: paper_main_fnd}

@@ -103,6 +103,11 @@ Pick checkpoints on these, not only on the loss.
     - The raw model mean r_y is 0.0007 mm before `sample.py` randomises the y sign (`samples/e137_fix/meta.json`). That sign flip adds about 0.03 mm (0.1°) of pool noise.
     - `closure.py` tests the gen bias against 0 using σ/√K only. It should print gen − real with the pool error above (open).
   - Next (decided 2026-11-26): regenerate 2M events with the ancestral DDPM sampler, to remove the outliers without an |r| cut. Use `--seed 1`: with the default seed 0, `sample.py` reuses the vertices and y signs of `e137_fix`.
+  - **`ldm_closure_gen_e137_ddpm`: the paper sample** (ancestral DDPM, `--seed 1`, 2M events; jobs 63825910 + 63825923, 2026-11-26). It needs no |r| cut: 0 generated events lie beyond the real max |r| (369 vs 384 mm).
+    - Closure: σ_gen/σ_real is 0.93–1.08 for every method, pitch and N, and every bias pull is ≤ 2.0.
+    - `evaluate.py` (`samples/e137_ddpm/eval/report.txt`): C2ST AUC = 0.5013 (real vs real: 0.4997), θ₀ gen/real = 1.002–1.009.
+    - Still off: the cell-hop χ²/ndf is 1.33–1.49 at 50–150 mm, against 0.80–1.25 for real vs real, and std_x/std_y are 0.4% narrow (pulls −4.0/−3.2).
+    - Marginals with ratio panels: [figures/marginals_e137_ddpm.png](figures/marginals_e137_ddpm.png) (a copy of `samples/e137_ddpm/eval/marginals.png`, which is untracked).
 
 ## What the generator is (and isn't) good for in this paper
 

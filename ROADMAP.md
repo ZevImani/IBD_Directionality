@@ -59,10 +59,12 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
   - a table of `evaluate.py` metrics next to the real-vs-real baseline;
   - the closure figure.
 - [x] Pick which generator applications go in the paper. **Decision 2026-11-29: closure only.** The generator is presented as validated (closure + `evaluate.py`), with no downstream use in the paper.
-- [ ] **Cell-hop mismatch** (`ldm/samples/e137_fix_cut/eval/report.txt`): χ²/ndf is 1.51 at 150 mm (p ≈ 0.07) and 1.27 at 5 mm (about 3σ), while the 2D 5 mm-bin χ² of r is 1.02. So the misfit is in the hop histogram, which also depends on vertex phase.
-  - Check whether the real vertex phase is uniform (KS of v mod pitch).
-  - Rerun `cell_hops` with real vertices plus generated r.
-  - φ_xy KS p = 0.028.
+- [x] **Cell-hop mismatch: diagnosed 2026-11-29 (login-node probe, 1M events per sample, `e137_ddpm`). The cause is the 0.4% width deficit, not the vertices.** Details in `ldm/README.md`.
+  - The real vertex phase is uniform: KS of v_x mod pitch has p = 0.96 / 1.0 / 0.12 at 50 / 100 / 150 mm. Real r with uniform vertices gives 1.29 / 1.43 / 0.76, against 1.25 / 1.02 / 0.80 with its own vertices, which is within single-draw noise.
+  - Generated r with *real* vertices doesn't help (χ²/ndf 1.39 / 1.80 / 1.22).
+  - Scaling generated r by 1.004 brings χ²/ndf to 1.36 / 1.18 / 0.98, at baseline for 100 and 150 mm. Scaling by 1.008 makes it worse again. The generator has 1.0 / 0.5 / 0.35% too many zero-hop events.
+  - Only 50 mm is significant (p = 0.003). At ndf 19–29 the sd of χ²/ndf is 0.26–0.32, so the 100 and 150 mm values are about 1σ.
+  - About 0.26 points of the 0.4% are the ancestral sampler's own exact-denoiser bias (`test_sampler.py`); DDIM-1000's is 0.12%. No action under closure-only: θ₀ gen/real = 1.002–1.009 and the closure passes.
 - [ ] (Optional under closure-only) **CRLB computed from the generated pool vs the real pool**, per pitch, continuous and cell-hop. This needs a `--data DIR` option in `dirreco/fisher.py`.
 - [x] ~~Extend the closure~~: not needed (closure-only decision 2026-11-29). The existing closure covers the paper's use.
 

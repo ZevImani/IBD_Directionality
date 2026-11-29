@@ -106,7 +106,23 @@ Pick checkpoints on these, not only on the loss.
   - **`ldm_closure_gen_e137_ddpm`: the paper sample** (ancestral DDPM, `--seed 1`, 2M events; jobs 63825910 + 63825923, 2026-11-26). It needs no |r| cut: 0 generated events lie beyond the real max |r| (369 vs 384 mm).
     - Closure: σ_gen/σ_real is 0.93–1.08 for every method, pitch and N, and every bias pull is ≤ 2.0.
     - `evaluate.py` (`samples/e137_ddpm/eval/report.txt`): C2ST AUC = 0.5013 (real vs real: 0.4997), θ₀ gen/real = 1.002–1.009.
-    - Still off: the cell-hop χ²/ndf is 1.33–1.49 at 50–150 mm, against 0.80–1.25 for real vs real, and std_x/std_y are 0.4% narrow (pulls −4.0/−3.2).
+    - Still off: the cell-hop χ²/ndf is 1.33–1.49 at 50–150 mm, against 0.80–1.25 for real vs real, and std_x/std_y are 0.4% narrow (pulls −4.0/−3.2). P(|r_xy| > 100 mm) is 1.7% low.
+    - **The cell-hop misfit is the width deficit, not the vertices** (diagnosed 2026-11-29 on 1M events per sample; χ²/ndf at 50 / 100 / 150 mm):
+
+      | Sample vs real A | 50 mm | 100 mm | 150 mm |
+      |---|---|---|---|
+      | real B, own vertices (baseline) | 1.25 | 1.02 | 0.80 |
+      | real B r, uniform vertices | 1.29 | 1.43 | 0.76 |
+      | gen (as in the report) | 1.49 | 1.37 | 1.33 |
+      | gen r, real B vertices | 1.39 | 1.80 | 1.22 |
+      | gen r × 1.004 | 1.36 | 1.18 | 0.98 |
+      | gen r × 1.008 | 1.66 | 1.67 | 1.20 |
+
+      - The real vertex phase is uniform (KS p = 0.96 / 1.0 / 0.12), so `sample.py`'s uniform vertices are right.
+      - Undoing the 0.4% width deficit brings 100 and 150 mm to baseline, and overshooting makes it worse. Too narrow means too many zero-hop events: gen/real is 1.010 / 1.005 / 1.0035.
+      - Only 50 mm is significant (p = 0.003). At ndf 19–29 the sd of χ²/ndf is 0.26–0.32, so a single draw moves it by about 0.3 (compare the first two rows at 100 mm).
+      - About 0.26% of the deficit is the ancestral sampler's own bias with an exact denoiser (the sampler table above; DDIM-1000: 0.12%). The rest comes from the network.
+      - Its effect on the analysis is θ₀ gen/real = 1.002–1.009, and the closure passes, so nothing is changed for the paper.
     - Marginals with ratio panels: [figures/marginals_e137_ddpm.png](figures/marginals_e137_ddpm.png) (a copy of `samples/e137_ddpm/eval/marginals.png`, which is untracked).
 
 ## What the generator is (and isn't) good for in this paper

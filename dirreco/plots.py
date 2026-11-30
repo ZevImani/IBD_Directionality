@@ -735,6 +735,55 @@ def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0)
     return fig
 
 
+def solver_ratios(t, pairs, n_boot=1000, seed=0):
+    """Paired sigma ratios sigma_a / sigma_b per (pitch, N) for each pair (a, b) on the same trials,
+    with 95% bootstrap CIs over trials, pooled over theta_true (_paired_sigmas, as @figure pitch)."""
+    import pandas as pd
+    if "sweep_var" in t and (t["sweep_var"] == "N").any():
+        t = t[t["sweep_var"] == "N"]
+    rng = np.random.default_rng(seed)
+    rows = []
+    for a, b in pairs:
+        tt = t[t.method.isin([a, b])]
+        for (p, n), g in tt.groupby(["pitch_mm", "N"]):
+            if not ((g.method == a).any() and (g.method == b).any()):
+                continue
+            v = _paired_sigmas(g, [a], b, n_boot, rng)[a]
+            rows.append(dict(pair=f"{a} / {b}", a=a, b=b, pitch_mm=p, N=n, **v))
+    return pd.DataFrame(rows)
+
+
+@figure("solver")
+def solver(run, pairs=(("emd_exact_full", "emd_sliced_full"), ("emd_sinkhorn_full", "emd_sliced_full")),
+           study=None, n_boot=1000):
+    """Solver equivalence: paired sigma ratios between transport solvers on the same samples, one
+    panel per pair, vs N, one line per pitch, 95% bootstrap CIs over trials (solver_ratios).
+    study: take the trials from that run instead (e.g. paper_main's emd_exact / emd_sliced)."""
+    from . import results
+    src = results.load_run(study) if study else run
+    if src.trials is None:
+        raise ValueError("needs trials (per-trial estimates)")
+    st = solver_ratios(src.trials, [tuple(pr) for pr in pairs], n_boot)
+    fig, axes = plt.subplots(1, len(pairs), figsize=(5.4 * len(pairs), 4.4), squeeze=False, sharey=True)
+    for ax, (a, b) in zip(axes[0], pairs):
+        d0 = st[(st.a == a) & (st.b == b)]
+        for p in sorted(d0["pitch_mm"].unique(), reverse=True):
+            d = d0[d0.pitch_mm == p].sort_values("N")
+            ax.errorbar(d["N"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
+                        color=pcolor(p), marker="o", ms=5, lw=1.8, capsize=3, label=plabel(p))
+        ax.axhline(1.0, color="#52514e", lw=1.2)
+        ax.set_xscale("log")
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.set(xlabel=r"usable events $N$", title=f"{a} / {b}")
+        ax.legend(fontsize=8.5)
+    axes[0, 0].set_ylabel(r"$\sigma_\theta$ ratio, paired (95% CI)")
+    th = ", ".join(f"{x:g}" for x in sorted(src.trials["theta_true"].unique()))
+    K = int(src.trials.groupby(["pitch_mm", "N", "theta_true", "method"]).size().min())
+    fig.suptitle(rf"Solver equivalence ({src.name}, K = {K}, pooled $\theta_{{\rm true}}$ = {th}$^\circ$)", y=1.02)
+    fig.tight_layout()
+    return fig
+
+
 @figure("smearing")
 def smearing(run, methods=None):
     """sigma_theta vs Gaussian position smearing, one panel per pitch."""

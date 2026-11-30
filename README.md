@@ -89,7 +89,7 @@ measured 200× slower. To give a single process more threads, export `OMP_NUM_TH
 | `results/legacy_tables/` | Max's original `.txt` tables (read-only inputs for `plot.py legacy:*`) |
 | `results/plots/` | Data-only figures (`plot.py data --figure hits`), and `legacy_*/` figures from the legacy tables (not in git) |
 | `archive/` | Pre-refactor scripts, the old README, Max's docs and audits (in git); run logs and tarballs (local only) |
-| `cnn/` | ResNet direction CNN: training (`python -m cnn.train`), shared image builder. See `cnn/README.md` |
+| `cnn/` | ResNet-50 direction CNN (Zev's; not Max's CoordConv MTCNN): training (`python -m cnn.train`), shared image builder. See `cnn/README.md` |
 | `ldm/` | Diffusion generator for IBD events (DDPM on the displacement, no autoencoder), its quality tests (`evaluate.py`) and the closure test (`closure.py`). See `ldm/README.md` |
 | `dirreco/fisher.py` | Data-driven Cramér–Rao bound on θ per pitch, continuous and cell-hop readout (`python -m dirreco.fisher` → `results/crlb/`) |
 
@@ -113,14 +113,14 @@ Because the per-trial estimates are stored, new figures of merit don't require a
 |---|---|---|
 | `centroid` | `discrete` | atan2 of the mean displacement. `discrete: true` snaps vertex and capture to cell centres |
 | `fnd` | `scan`, `refine`, `bin_mm`, `width_mm`, `normalise` | Frobenius norm of 2D count-histogram differences (Max's "continuous FND"). Events rotated off the grid are dropped. Diagnostic options (issue 6; defaults reproduce the plain FND bit for bit): `bin_mm` = histogram bin, decoupled from the pitch (the sample still follows the pitch); `width_mm` = grid width (450); `normalise` = divide both histograms by their in-grid counts |
-| `emd_paired` | `scan`, `refine` | Max's "W1 proxy" mean‖R(φ)mᵢ − rᵢ‖ with **random index pairing**. An upper bound, not W1 |
+| `emd_paired` | `scan`, `refine` | The **index-paired proxy** (Max's "W1 proxy"): mean‖R(φ)mᵢ − rᵢ‖ over a fixed, random index pairing of measurement and reference events. A fixed coupling, so an upper bound on the empirical OT cost, not W1. Used by the legacy tables behind `capacity_exposure`, `scaling`, `emd_sparsity` and `smearing` (Max's `EMD_std`/`EMD_para_std` columns, i.e. the old EMD curves of Max's Figs 3–5) and by the studies `capacity_exposure`, `scaling`, `smearing`, `landscape`, `emd_compare` (`capacity_balanced`, `scaling`) and `smoke` |
 | `emd_exact` | `scan`, `refine`, `unbalanced` (null \| `partial` \| `kr`), `mass` (0.9), `lam` (mm), `max_N` (2000), `discrete` | **New.** Exact 2D W1 (POT network simplex). `kr` = exact unbalanced W1 (Kantorovich–Rubinstein: create/destroy mass at `lam` per unit). `partial` = exact partial OT moving only `mass`. `discrete: true` = cell-hop readout (see EMD notes); accepts `ref_mult` |
 | `emd_sinkhorn` | `scan`, `refine`, `p` (1\|2), `blur` (mm), `scaling` (0.9), `debias`, `reach` (mm), `device`, `backend` | **New.** Entropic W_p / Sinkhorn divergence (geomloss, GPU). `reach: <mm>` = unbalanced (KL marginals) |
 | `emd_sliced` | `scan`, `refine`, `n_proj`, `reduce` (mean\|max), `discrete`, `device` | **New.** Sliced W1 on unbinned points; `reduce: max` = max-sliced W1. `discrete: true` = cell-hop readout. Accepts `ref_mult` (exact unequal-size 1D W1, torch) |
 | `emd_sliced_kr` | `scan`, `refine`, `n_proj`, `lam` (mm), `bin_width` (mm), `device` | **New.** Sliced unbalanced W1 (`suw1`): exact 1D KR per direction via the max-plus DP (torch, GPU) |
 | `mmd` | `scan`, `refine`, `kernel` (energy\|gaussian\|laplacian), `blur` (mm) | **New.** Kernel-distance baselines (geomloss); not optimal transport |
 | `image_l2` | `scan`, `refine` | L2 between histograms, with the measurement rotated as an image |
-| `cnn` | `checkpoint` (path or list, one per pitch), `device` | **New.** ResNet trained by `cnn/train.py`; no reference sample. Needs `data: {max_events: 2000000}` (train/eval split; enforced at start-up). Skips pitches without a model and N outside the training range (30–10⁴) |
+| `cnn` | `checkpoint` (path or list, one per pitch), `device` | **New.** ResNet-50 trained by `cnn/train.py` (distinct from Max's CoordConv MTCNN); no reference sample. Needs `data: {max_events: 2000000}` (train/eval split; enforced at start-up). Skips pitches without a model and N outside the training range (30–10⁴) |
 
 The scan options work like this:
 
@@ -219,7 +219,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `cnn_p50_check` | — (new; CNN vs centroids/FND at 50 mm on held-out events; results in `cnn/README.md`) | methods, angle |
 | `cnn_angle` | — (new; CNN vs centroid over θ_true = 0–45° at 50 mm, same samples at every angle; results in `cnn/README.md`) | angle, methods |
 | `emd_crlb` | — (new; EMD vs centroid vs CRLB, like for like: continuous and cell-hop readout, split-half and 20N templates, full-circle scan, K = 200, θ_true 0 and 30°; `sbatch slurm/emd_crlb.sh`) | crlb_th0, crlb_th30, capacity_cont, capacity_disc |
-| `paper_main` | — (new; headline study: centroid ×2, `fnd_parab`, `emd_sliced` split-half and 20N template, continuous and cell-hop (≥ 50 mm), `emd_exact` N ≤ 1k; pitch 1–150 mm (7 values), N = 100–10⁴, θ_true 0 and 30°, K = 200, full-circle searches; `sbatch slurm/paper_main.sh`; ran 2026-11-26, job 63825859; headline pitch figures take FND from `paper_main_fnd`, result in issue 10) | crlb_th0, crlb_th30, capacity_cont, capacity_disc, pitch_eta, pitch_ratio, pitch_exposure |
+| `paper_main` | — (new; headline study: centroid ×2, `fnd_parab`, `emd_sliced` split-half and 20N template, continuous and cell-hop (≥ 50 mm), `emd_exact` N ≤ 1k; pitch 1–150 mm (7 values), N = 100–10⁴, θ_true 0 and 30°, K = 200, full-circle searches; `sbatch slurm/paper_main.sh`; ran 2026-11-26, job 63825859; headline pitch figures take FND from `paper_main_fnd`; the `fnd_parab` rows of its `summary.csv`/`trials.csv` and its `capacity_cont`/`capacity_disc` FND panels predate the tie fix and are stale; result in issue 10) | crlb_th0, crlb_th30, capacity_cont, capacity_disc, pitch_eta, pitch_ratio, pitch_exposure |
 | `cnn_capacity` | — (new; CNN cont/disc vs centroids/FND at 150, 50, 5 mm, K = 200; ran 2026-11-28, job 64372883; rerun after the tie fix on interactive job 64386842; results in `cnn/README.md`) | capacity_cont, capacity_disc |
 | `fnd_bins` | — (new; FND fine-pitch diagnosis, issue 6: histogram bin 10/25/50/150 mm and pitch, `normalise`, 900 mm grid, at pitch 1/5/10/50 mm, N = 1k–10k, θ_true = 0, K = 200, full circle) | bin_scan, capacity |
 | `fnd_landscape` | — (new; full-circle FND L(φ) at 1/5/10/50 mm, N = 1k/10k, K = 20, with single trials and the tied-minimum fraction) | landscape_N1000, landscape_N10000 |
@@ -228,7 +228,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
 | `scan_window` | — (new; Max's review 2026-11-29: does `emd_compare`'s low-N edge over the centroid come from its truth-centred ±15° window? `emd_sliced`, `emd_sliced_max` and the three `mmd` kernels, each as `_w15` (emd_compare's `scan: [-15, 15, 1]`) and `_full` (paper_main's full-circle zoom) on the same samples, plus both centroids, and `emd_exact_full` (N ≤ 1k) and `emd_sinkhorn_full` for solver equivalence (issue 11); window fixed while θ_true = 0, 10, 25°; pitch 150/50/5 mm, N = 100/300/1000, K = 200, same samples; GPU (geomloss). The ±15°-clipped centroid comparator is computed post hoc by `@figure scan_window`) | scan_window_p150, scan_window_p50, scan_window_p5, scan_window_p50_disc, solver, solver_paper_main |
 | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
 | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
-| — | `compute_crlb_and_parabolic_v1_0` | now the `theta0` column of every run |
+| — | `compute_crlb_and_parabolic_v1_0` | its Θ0 (the centroid's asymptotic error, not a bound) is the `theta0` column of every run; the Fisher bound is separate, `results/crlb/crlb.csv` (issue 3) |
 
 Not ported:
 
@@ -254,7 +254,7 @@ Not ported:
 
 These are carried over from the old README; the details are in `archive/README_2026-11-16.md`.
 
-1. **`emd_paired` is not W1.** The real OT estimators, balanced and unbalanced, now exist and are validated against their exact references (see EMD notes).
+1. **The index-paired proxy (`emd_paired`) is not W1.** The real OT estimators, balanced and unbalanced, now exist and are validated against their exact references (see EMD notes).
    **`emd_compare` results (2026-11-17, Slurm job 61323105, K=25):** σ_θ [deg] at N=10k:
 
    | Method | 150 mm | 50 mm | 5 mm | 1 mm |
@@ -267,9 +267,9 @@ These are carried over from the old README; the details are in `archive/README_2
    | `fnd_parab` | 1.64 | 2.52 | 8.89 | 7.83 |
    | `emd_paired` | 2.46 | 4.67 | 7.19 | 5.86 |
 
-   - **Real OT works and paired EMD does not.** The real OT estimators beat `emd_paired` by 1.7–3.6×. Sliced W1 matches Sinkhorn, and at N ≤ 1k it also matches exact W1 within errors. It costs about 0.1 s per estimate on that ±15° scan; for full-circle scans see the speed note in the EMD notes.
+   - **Real OT works and the index-paired proxy does not.** The real OT estimators beat `emd_paired` by 1.7–3.6×. Sliced W1 matches Sinkhorn, and at N ≤ 1k it also matches exact W1 within errors. It costs about 0.1 s per estimate on that ±15° scan; for full-circle scans see the speed note in the EMD notes.
    - **Unbalanced variants don't help.** KR with λ = 100 mm is identical to balanced. KR30, reach100 and especially partial-90% are equal or worse.
-   - **Nothing beats the centroid.** The OT methods trail the discrete centroid by 1.2–1.9×.
+   - **No significant advantage over the centroid on the tested grid.** At N = 10k the OT methods trail the discrete centroid by 1.2–1.9×. At low N some ±15°-window methods show a smaller σ than the unrestricted centroid (Max's review, memo §12); `scan_window` tests whether that is the window.
    - **Loss shapes.** `landscape` shows that Sinkhorn, energy MMD and `emd_paired` have a wide, quadratic minimum, while FND and sliced W1 rise roughly linearly. `image_l2` has a false minimum at 5 mm.
    - With K=25, σ is only known to ±14%, so treat differences under about 30% as noise.
 2. **K = 25 is too few.** Use K ≥ 200 for paper numbers; `sigma_err` is now reported.
@@ -277,12 +277,12 @@ These are carried over from the old README; the details are in `archive/README_2
    **Now computed (2026-11-16):** `python -m dirreco.fisher` (or `sbatch slurm/crlb.sh`) gives the Cramér–Rao bound Θ_CRLB [deg·√N_usable] from the full pool, in `results/crlb/crlb.csv`.
    - *Continuous readout* (exact r_xy): 146.6 (no cut), 128.8 (50 mm), 108.1 (100 mm), 95.1 (150 mm). That is 1–2% below `theta0`, so the continuous centroid is 96–99% efficient (η vs the CRLB).
    - *Cell-hop readout* (what `centroid_disc` and the detector see), resolved by the 9M pool only at ≥ 50 mm: 138.5 (50 mm), 126.0 (100 mm), 116.8 (150 mm).
-   - The existing centroid numbers agree with these bounds within their K = 20–25 errors. FND reaches η ≈ 0.3–0.65 and `emd_paired` 0.1–0.3 of the cell-hop bound.
+   - The existing centroid numbers agree with these bounds within their K = 20–25 errors. FND reaches η ≈ 0.3–0.65 and the index-paired proxy (`emd_paired`, N_ref = N) 0.1–0.3 of the cell-hop bound.
    - Validation: on Gaussian displacements the continuous bound equals `theta0` to 0.2% at every pitch, as it must.
 4. **FND has a 1–2° bias** in Max's 360° sweep. **Not reproduced (2026-11-28, `paper_angle`, K = 500):** with the CCW convention and the tie-aware argmin, FND's bias is −0.38 to +0.41° at 50 and 150 mm (N = 300, 3000), every value within 1.6σ of zero (issue 9).
 5. **The audit used unpaired data.** `archive/audit/w1_audit_output.txt` Parts 2–4 loaded `fid_captures.npy` alone, so their numbers are invalid.
 6. **FND at fine pitch: the histogram bin, not the pitch (diagnosed 2026-11-28, `fnd_bins` + `fnd_landscape`, interactive job 64375235).**
-   - *Symptom* (`paper_main`, full circle, K = 200): FND's efficiency relative to the continuous centroid, (Θ_centroid/Θ_FND)², falls with pitch: about 0.28 at 150 mm, 0.20 at 50 mm, 0.13 at 25 mm, 0.06 at 10 mm, 0.03 at 5 mm and 0.01 at 1 mm. It is flat in N at every pitch. The earlier "σ ≈ 8° floor" at 1–5 mm in `emd_compare` was the ±15° window: θ̂ was nearly uniform on it.
+   - *Symptom* (`paper_main`, full circle, K = 200; these are `paper_main`'s FND rows from before the tie fix, which moved N ≤ 1k; the paper's FND numbers come from `paper_main_fnd`): FND's efficiency relative to the continuous centroid, (Θ_centroid/Θ_FND)², falls with pitch: about 0.28 at 150 mm, 0.20 at 50 mm, 0.13 at 25 mm, 0.06 at 10 mm, 0.03 at 5 mm and 0.01 at 1 mm. It is flat in N at every pitch. The earlier "σ ≈ 8° floor" at 1–5 mm in `emd_compare` was the ±15° window: θ̂ was nearly uniform on it.
    - *Cause: FND bins at the pitch.* With the event sample held fixed (veto and N set by the pitch) and only the histogram bin changed (`bin_mm`), the efficiency depends on the bin alone and hardly on the pitch:
 
      | FND bin | 10 mm | 25 mm | 50 mm | 150 mm | = pitch |
@@ -311,15 +311,15 @@ These are carried over from the old README; the details are in `archive/README_2
    | `centroid_cont` | 0.91 | 0.93 | 1.01 | 1.02 | 0.95 |
    | `emd_sliced` (N-event template) | 0.45 | 0.48 | 0.49 | 0.47 | 0.48 |
    | `emd_sliced_t20` (20N template) | 0.89 | 0.92 | 0.97 | 0.98 | 0.90 |
-   | `emd_exact` (N ≤ 1k) | 0.40 | 0.40 | 0.47 | 0.42 | 0.48 |
+   | `emd_exact` (N-event template, N ≤ 1k) | 0.40 | 0.40 | 0.47 | 0.42 | 0.48 |
    | `centroid_disc` | – | – | 0.98 | 0.98 | 0.97 |
-   | `emd_sliced_disc` | – | – | 0.51 | 0.52 | 0.58 |
-   | `emd_sliced_disc_t20` | – | – | 0.94 | 0.92 | 0.91 |
-   | `emd_exact_disc` | – | – | 0.47 | 0.49 | 0.55 |
-   | `emd_exact_disc_t20` | – | – | 0.89 | 0.86 | 0.87 |
+   | `emd_sliced_disc` (N-event template) | – | – | 0.51 | 0.52 | 0.58 |
+   | `emd_sliced_disc_t20` (20N template) | – | – | 0.94 | 0.92 | 0.91 |
+   | `emd_exact_disc` (N-event template) | – | – | 0.47 | 0.49 | 0.55 |
+   | `emd_exact_disc_t20` (20N template) | – | – | 0.89 | 0.86 | 0.87 |
 
-   - **Template noise is the whole EMD–centroid gap.** On the same samples, Θ_EMD/Θ_centroid is 1.29–1.48 with the split-half template, close to the two-sample √2 = 1.41. With the 20N template it is 1.00–1.035, in both readouts and at every pitch.
-   - So W1 with a (nearly) noiseless template reaches the CRLB, but the centroid does too. EMD never beats the centroid. The draft's "W1 saturates the CRLB" holds only for the large-template estimator. The split-half EMD sits at η ≈ ½.
+   - **Template noise is the whole EMD–centroid gap.** On the same samples, Θ_EMD/Θ_centroid is 1.29–1.48 with the split-half template, close to the two-sample √2 = 1.41. With the 20N template it is 1.00–1.035, in both readouts (cell-hop at 50–150 mm only) and at every pitch tested.
+   - So W1 with a (nearly) noiseless template reaches the CRLB, but the centroid does too. EMD shows no significant advantage over the centroid on the tested grid. The draft's "W1 saturates the CRLB" holds only for the large-template estimator. The split-half EMD sits at η ≈ ½.
    - Sliced W1 matches exact W1 within errors, so `emd_sliced` is enough for the paper. The paired check in issue 11 refines this: exact W1 is never better, and at N ≤ 300 it is 1–11% worse.
    - Decision (2026-11-26): the paper headlines `emd_sliced` + `ref_mult: 20` (continuous and cell-hop), shows split-half `emd_sliced` as the two-sample reference, and uses `emd_exact` as a small-N check.
    - Note: the `eta` column of `summary.csv` uses `theta0` (the centroid's asymptotic error, 1–2% above the CRLB), so it reads about 3% high against the true bound.
@@ -331,7 +331,7 @@ These are carried over from the old README; the details are in `archive/README_2
    - For the paper: pillar 3 holds. The reconstruction doesn't depend on how the cloud sits relative to the lattice, for any method in either readout, at the N and pitches tested.
 10. **Headline pitch result (`paper_main` + `paper_main_fnd`, K = 200, θ_true 0 and 30° pooled; `@figure pitch`, 2026-11-29).** Three views of the same grid at N = 100, 1k and 10k, one row per readout: `pitch_eta` (η against the CRLB of the readout; the cell row uses the continuous CRLB below 50 mm, where the cell-hop bound isn't resolved), `pitch_ratio` (σ over σ of the same-readout centroid, paired within each study), and `pitch_exposure` (σ√n_total, the error per *recorded* event). FND comes from `paper_main_fnd` (after the tie fix, seed 15), so its ratio uses that run's centroid.
    - *Pooling the angles doesn't reduce the scatter.* `paper_main` uses `same_samples`, so θ_true = 0 and 30° reuse the same events: continuous-readout residuals are identical at both angles, and cell-readout ones are strongly correlated. The bootstrap resamples whole trials (`cea467a`), so each η still carries about ±10% per point (K = 200). Over 35 grid points the centroids span η = 0.74–1.30 (median 0.96 continuous, 0.99 cell-hop at ≥ 50 mm), consistent with 1. The paired ratio removes that shared scatter and is the figure to quote.
-   - *Ratios to the centroid (min–max over pitch and N, median):* `emd_sliced_t20` 0.97–1.05 (1.02), `emd_sliced_disc_t20` 0.97–1.07 (1.03); split-half `emd_sliced` 1.22–1.64 (1.41), `emd_sliced_disc` 1.20–1.56 (1.32), `emd_exact` 1.28–1.74 (1.52, N ≤ 1k). FND: 1.7–1.9 at 100–150 mm, 2.2–2.4 at 50, 2.6–3.2 at 25, 4.0–4.6 at 10, 5.3–6.2 at 5 and 6.3–11.5 at 1 mm (issue 6: the bin = pitch histogram). No method beats the centroid at any pitch in either readout, and none of the EMD ratios depend on pitch.
+   - *Ratios to the centroid (min–max over pitch and N, median):* `emd_sliced_t20` (N_ref = 20N) 0.97–1.05 (1.02), `emd_sliced_disc_t20` (20N) 0.97–1.07 (1.03); split-half (N_ref = N) `emd_sliced` 1.22–1.64 (1.41), `emd_sliced_disc` 1.20–1.56 (1.32), `emd_exact` 1.28–1.74 (1.52, N ≤ 1k). FND: 1.7–1.9 at 100–150 mm, 2.2–2.4 at 50, 2.6–3.2 at 25, 4.0–4.6 at 10, 5.3–6.2 at 5 and 6.3–11.5 at 1 mm (issue 6: the bin = pitch histogram). No method shows a significant advantage over the centroid on the tested grid: continuous readout at all 7 pitches, cell readout at ≥ 50 mm only for EMD (`paper_main` runs `emd_sliced_disc*` with `min_pitch: 50`; below that only `centroid_disc` has cell rows). None of the EMD ratios depend on pitch.
    - *Exposure.* Per recorded event the bound is CRLB/√ε: 146.7–147.7 from 1 to 25 mm, then 154 (continuous) / 166 (cell-hop) at 50 mm, 205 / 239 at 100 mm and 343 / 422 at 150 mm. The veto loss dominates above 50 mm, and the centroid and the 20N-template EMD follow the bound. Below about 25 mm a finer pitch gains nothing for them; only FND gets worse.
 11. **Solver equivalence (Max's review 2026-11-29: "show or cite that simplex, Sinkhorn and sliced are equally good").**
    - *Exact vs sliced W1, paired (`paper_main`, K = 200, full-circle zoom, split-half template; computed 2026-11-30 on interactive job 65086304 with `plots.solver_ratios`, the paired trial bootstrap of `@figure pitch`, 95% CIs; figure `scan_window/plots/solver_paper_main.png` once `scan_window` has run).* σ(`emd_exact`)/σ(`emd_sliced`) on the same trials:

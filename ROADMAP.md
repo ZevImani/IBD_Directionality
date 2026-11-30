@@ -24,7 +24,7 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
   - θ_true 0, 10 and 25°, with the window fixed at ±15°, not moved with the truth. N 100/300/1000, pitch 150/50/5 mm, K = 200 (cut if the timing says so).
   - Report σ, bias, RMSE, the boundary-hit rate (θ̂ at ±15°) and the outlier rate. Include a window-clipped centroid as the fair comparator (post hoc from `trials.csv`).
 - [~] **Solver equivalence** (2026-11-30: paired exact/sliced from `paper_main` done, README issue 11: 0.99–1.03 at N = 1k, exact 1–11% worse at N ≤ 300; `emd_exact_full` + `emd_sinkhorn_full` added to `scan_window`, results pending) (Max: "show or cite that simplex, Sinkhorn and sliced are equally good"). Paired `emd_exact`/`emd_sliced` ratios at N ≤ 1000 already exist in `paper_main`'s `trials.csv` (full circle, K = 200), so they need no new compute. Add `emd_sinkhorn` at full circle, in the replay study or a small separate one. Cite: sliced W1 is a metric but differs from W1 (Bonnotte 2013; Nadjahi et al. 2020).
-- [ ] **Wording fixes** (READMEs now; draft later):
+- [x] **Wording fixes** (READMEs now; draft later). Done in the READMEs 2026-11-30. Figure legends still show the config key `emd_paired`: renaming the method would break the saved runs and legacy readers, so the draft caption should say "index-paired proxy". The draft side is still open:
   - Name `emd_paired` the "index-paired proxy" (a fixed coupling, an upper bound on empirical OT) in labels and docs. List which old figures/tables used it.
   - "Never beats the centroid" → "no significant advantage over the centroid on the tested grid".
   - Cell-readout EMD exists only at pitch ≥ 50 mm in `paper_main`, so "every pitch, both readouts" is wrong.

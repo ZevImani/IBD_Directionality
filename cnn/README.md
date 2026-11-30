@@ -1,9 +1,10 @@
-# cnn: direction reconstruction with a ResNet
+# cnn: direction reconstruction with a ResNet-50
 
 This folder trains a CNN to estimate the neutrino direction θ from a bulk sample of N IBD events.
 The goal is to reach a given angular resolution σ_θ with as few events as possible, which means
-pushing Θ = σ_θ√N below the centroid's. The model is Zev's modified ResNet50, repurposed from
-`Proton64_Reco_Model`; the original proton code is still in `~/inference_loop/Proton64_Reco_Model`.
+pushing Θ = σ_θ√N below the centroid's. The model is a ResNet-50 (Zev's modification, with a small stem),
+repurposed from `Proton64_Reco_Model`; the original proton code is still in `~/inference_loop/Proton64_Reco_Model`.
+It is a different network from Max's CoordConv MTCNN, so results here say nothing about that model.
 
 ## Results so far: 50 mm pitch
 
@@ -30,8 +31,12 @@ CNN's Θ divided by the same-readout centroid's Θ, as the mean (range) over the
   positions it is 4–7% worse than the centroid at 50–150 mm.
 - At 5 mm it is about 2.5% better than the centroid, which puts it at about the continuous CRLB,
   since the centroid's η there is about 0.97.
-- There is no CNN-specific bias. The CNN's mean residual tracks the centroid's on the same draws:
-  at 5 mm, N = 1k, θ = 0, both are about +0.8–1.0° from a shared-sample fluctuation.
+- At these two angles (0° and 37°) the CNN shows no bias beyond the centroid's. Its mean residual tracks
+  the centroid's on the same draws: at 5 mm, N = 1k, θ = 0, both are about +0.8–1.0° from a
+  shared-sample fluctuation. This does not cover orientation: at 50 mm the CNN's bias relative to the
+  centroid depends on θ_true by 0.1–0.15° and does not average down with N, and its Θ varies by about
+  ±3% with angle ([orientation](#orientation-dependence)). The 150 and 5 mm models have not been scanned in angle.
+- There is no 5 mm cell-readout model, so the cell-readout CNN is tested at 50 and 150 mm only.
 - The rerun (job 64386842) reproduces the first run's centroid rows bit for bit. Its CNN rows
   agree to < 10⁻⁴ in Θ, which is GPU nondeterminism (MIG slice vs full A100). Only FND moved.
 - FND / `centroid_disc` Θ after the tie fix is 1.25–1.61 at 150 mm, 1.77–2.27 at 50 mm and

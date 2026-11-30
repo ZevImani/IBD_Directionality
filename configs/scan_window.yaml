@@ -1,0 +1,108 @@
+# Scan-window replay (Max's review 2026-11-29, memo section 12; ROADMAP "Scan-window replay").
+# Tests whether emd_compare's low-N "advantage over the centroid" comes from its truth-centred
+# +-15 deg search window. Every scan method runs twice on the same samples: _w15 = emd_compare's
+# fixed scan [-15, 15, 1] (definitions copied from results/studies/emd_compare/logs/config.yaml),
+# _full = paper_main's full-circle 5 deg scan + 1 deg zoom (from results/studies/paper_main/logs/
+# config.yaml). The window stays at +-15 deg while theta_true moves (0, 10, 25), so off-centre truth
+# shows the window's pull. same_samples: the three angles reuse the same events, so the _full rows
+# differ across angles only by the rotation, and any angle dependence of a _w15 row is the window.
+# The window-clipped centroid (the fair comparator) is computed post hoc from trials.csv by
+# @figure scan_window. GPU: the mmd and Sinkhorn methods use geomloss.
+name: scan_window
+seed: 21
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [100, 300, 1000]
+  theta_true: [0, 10, 25]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  # --- +-15 deg window (emd_compare) ---
+  emd_sliced_w15:
+    type: emd_sliced
+    n_proj: 32
+    scan: [-15, 15, 1]
+    refine: parabolic
+  emd_sliced_max_w15:
+    type: emd_sliced
+    n_proj: 32
+    reduce: max
+    scan: [-15, 15, 1]
+    refine: parabolic
+  mmd_energy_w15:
+    type: mmd
+    kernel: energy
+    scan: [-15, 15, 1]
+    refine: parabolic
+    max_N: 10000
+  mmd_gaussian50_w15:
+    type: mmd
+    kernel: gaussian
+    blur: 50
+    scan: [-15, 15, 1]
+    refine: parabolic
+    max_N: 10000
+  mmd_laplacian50_w15:
+    type: mmd
+    kernel: laplacian
+    blur: 50
+    scan: [-15, 15, 1]
+    refine: parabolic
+    max_N: 10000
+  # --- full circle, 5 deg + 1 deg zoom (paper_main) ---
+  emd_sliced_full:
+    type: emd_sliced
+    n_proj: 32
+    scan: [-180, 175, 5]
+    zoom: [5, 1]
+    refine: parabolic
+  emd_sliced_max_full:
+    type: emd_sliced
+    n_proj: 32
+    reduce: max
+    scan: [-180, 175, 5]
+    zoom: [5, 1]
+    refine: parabolic
+  mmd_energy_full:
+    type: mmd
+    kernel: energy
+    scan: [-180, 175, 5]
+    zoom: [5, 1]
+    refine: parabolic
+    max_N: 10000
+  mmd_gaussian50_full:
+    type: mmd
+    kernel: gaussian
+    blur: 50
+    scan: [-180, 175, 5]
+    zoom: [5, 1]
+    refine: parabolic
+    max_N: 10000
+  mmd_laplacian50_full:
+    type: mmd
+    kernel: laplacian
+    blur: 50
+    scan: [-180, 175, 5]
+    zoom: [5, 1]
+    refine: parabolic
+    max_N: 10000
+plots:
+- figure: scan_window
+  name: scan_window_p150
+  pitch: 150
+- figure: scan_window
+  name: scan_window_p50
+  pitch: 50
+- figure: scan_window
+  name: scan_window_p5
+  pitch: 5
+- figure: scan_window
+  name: scan_window_p50_disc
+  pitch: 50
+  ref: centroid_disc

@@ -14,6 +14,26 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 - Nothing queued (2026-11-29). No study is waiting on compute.
 - Done 2026-11-28: `paper_angle` (jobs 64386735 + 64537940 resumed, `24130a5`; 28:42, MaxRSS 7.80 GiB against 41 min / 10G), `crlb_angle` (job 64372939, `2e67bcb`) and `cnn_capacity` (job 64372883, `737de5c`; rerun on interactive 64386842, `690bb04`).
 
+## Max's review (2026-11-29; `emails/ZEV_PAPER_C_RESULTS_REVIEW_2026-11-29.md`)
+Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity numbers and the index-pairing diagnosis, and asked for the items below. Proposed schedule (Max): presentation-ready draft Nov 30 – Dec 1, rough draft to circulate Dec 4, integrated draft Dec 11. The Frontiers deadline is Dec 28–29; confirm in the portal.
+- [ ] **Reply to Max**: accept or adjust the schedule, the meetings (Mon/Tue 3 PM HST), and a Zoom time.
+- [ ] **Share artifacts** (outside git, e.g. a tarball on a shared drive): every `results/studies/*/logs/trials.csv`; `ldm/samples/e137_ddpm/eval/{report.txt,metrics.json}` and the sample metadata; CNN checkpoint training configs/hparams (not necessarily the weights); the commit → run mapping.
+- [~] **Scan-window replay** (new study, e.g. `configs/scan_window.yaml`; GPU node because MMD/Sinkhorn use geomloss). **2026-11-30:** `configs/scan_window.yaml` and `@figure scan_window` (σ, bias, RMSE, the fraction at or beyond ±15° and the outlier rate, with the ±15°-clipped centroid computed post hoc) are in. Findings wait on the K = 200 run (see Running / waiting on). This tests whether `emd_compare`'s low-N "advantage over the centroid" comes from its truth-centred ±15° window. Design:
+  - The same samples for every method. Each scan method runs twice: with a fixed `scan: [-15, 15, 1]` and with a full-circle zoom (as in `paper_main`).
+  - Methods: `emd_sliced` (mean), `emd_sliced_max`, `mmd_energy`, `mmd_gaussian50`, `mmd_laplacian50`, and the centroids.
+  - θ_true 0, 10 and 25°, with the window fixed at ±15°, not moved with the truth. N 100/300/1000, pitch 150/50/5 mm, K = 200 (cut if the timing says so).
+  - Report σ, bias, RMSE, the boundary-hit rate (θ̂ at ±15°) and the outlier rate. Include a window-clipped centroid as the fair comparator (post hoc from `trials.csv`).
+- [ ] **Solver equivalence** (Max: "show or cite that simplex, Sinkhorn and sliced are equally good"). Paired `emd_exact`/`emd_sliced` ratios at N ≤ 1000 already exist in `paper_main`'s `trials.csv` (full circle, K = 200), so they need no new compute. Add `emd_sinkhorn` at full circle, in the replay study or a small separate one. Cite: sliced W1 is a metric but differs from W1 (Bonnotte 2013; Nadjahi et al. 2020).
+- [ ] **Wording fixes** (READMEs now; draft later):
+  - Name `emd_paired` the "index-paired proxy" (a fixed coupling, an upper bound on empirical OT) in labels and docs. List which old figures/tables used it.
+  - "Never beats the centroid" → "no significant advantage over the centroid on the tested grid".
+  - Cell-readout EMD exists only at pitch ≥ 50 mm in `paper_main`, so "every pitch, both readouts" is wrong.
+  - CNN: qualify "no extra bias / flat in angle" with the 0.1–0.15° orientation bias (`cnn/README.md`). There is no 5 mm cell model. Call it ResNet-50, distinct from Max's CoordConv MTCNN.
+  - DDPM closure: θ = 0 only, ±30° scan, usable fraction −1.4% at 150 mm. Width −0.4% (pulls −4.0/−3.2), cell-hop χ²/ndf 1.33–1.49, 50 mm p = 0.003. "<1%" refers to θ0 gen/real, not to every closure point. AUC is evidence for one classifier only.
+  - Keep the centroid's Θ0 separate from the Fisher bound (`results/crlb/crlb.csv`). State N_ref with every EMD efficiency.
+  - `paper_main`'s FND rows are stale; the plots take FND from `paper_main_fnd`. Say so where the CSV is cited.
+- [ ] Max's legacy `run_production_exposure_suite_v3_0.py` uses a 90 × 90 grid at 5 mm, but the draft's Table I says 89 × 89. That's on the draft side; mention it in the reply, no code needed here.
+
 ## Next up
 ### Pillar 1
 - [x] **Review `emd_crlb`** (2026-11-26, commit `22b58c2`; README open issue 8). Split-half EMD reaches η ≈ ½ of the CRLB (Θ/Θ_centroid = 1.29–1.48, about √2). With a 20N template it reaches η ≈ 0.9–1.0, the same as the centroid (Θ ratio 1.00–1.035), in both readouts. So "W1 saturates the CRLB" holds only for the large-template estimator, and EMD never beats the centroid.
@@ -87,6 +107,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 - **Made 2026-11-29:**
   - LDM in the paper: closure only, with no downstream application (no closure extension, no score-CRLB).
 - **Still needed:**
+  - Schedule with Max (proposed Dec 4 rough / Dec 11 integrated), and the scope of the scan-window replay (K and which methods, after the timing run).
   - Which pitch view(s) the paper uses: `pitch_ratio` (recommended, paired), `pitch_eta`, and/or `pitch_exposure`.
 ## Verification owed (compute node)
 - [x] `selftest_emd`: ALL PASS (2026-11-26, job 63819397, `354e6f9`), including check 1's cached template sort (difference exactly 0). `emd_sliced_t20` at N = 10k now takes 4.3 s per estimate.

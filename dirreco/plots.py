@@ -621,6 +621,120 @@ def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
     return fig
 
 
+# ----------------------------------------------------------------------------- scan window
+# Fixed colour + marker per estimator (entity), whatever subset a figure shows; line style = search.
+SCAN_COLORS = {"emd_sliced": "#eda100", "emd_sliced_max": "#eb6834", "mmd_energy": "#2a78d6",
+               "mmd_gaussian50": "#1baf7a", "mmd_laplacian50": "#6250d6", "emd_exact": "#e87ba4",
+               "emd_sinkhorn": "#008300"}
+SCAN_MARKERS = {"emd_sliced": "D", "emd_sliced_max": "^", "mmd_energy": "o", "mmd_gaussian50": "v",
+                "mmd_laplacian50": "P", "emd_exact": "s", "emd_sinkhorn": "X"}
+SCAN_SUFFIX = {"_w15": "window", "_full": "full"}
+
+
+def scan_window_stats(t, ref="centroid_cont", window=15.0):
+    """Per (pitch, N, theta_true, method) statistics of the residual res = theta_hat - theta_true:
+    bias (circular mean), sigma (ddof=1 about the bias, as results.summarize), rmse = sqrt(mean
+    res^2) about the truth, hit = fraction with |theta_hat| >= window (a boundary hit for a
+    windowed scan, an estimate outside the window otherwise) and outlier = fraction with
+    |res| > 3 sigma of `ref` (unclipped) at the same grid point. Adds `ref`_clip: ref's
+    estimates clipped to +-window post hoc, the comparator with the same prior as the window."""
+    import pandas as pd
+    from .results import _stats
+    t = t[["pitch_mm", "N", "theta_true", "trial", "method", "theta_hat"]].copy()
+    t["theta_hat"] = wrap(t["theta_hat"])
+    c = t[t.method == ref].copy()
+    c["theta_hat"] = c["theta_hat"].clip(-window, window)
+    c["method"] = f"{ref}_clip"
+    t = pd.concat([t, c], ignore_index=True)
+    t["res"] = wrap(t["theta_hat"] - t["theta_true"])
+    keys = ["pitch_mm", "N", "theta_true", "method"]
+    g = t.groupby(keys)
+    s = g["res"].apply(_stats).unstack()
+    s["rmse"] = g["res"].apply(lambda r: float(np.sqrt(np.mean(r ** 2))))
+    s["hit"] = g["theta_hat"].apply(lambda x: float(np.mean(np.abs(x) >= window - 1e-6)))
+    s = s.reset_index()
+    sref = s[s.method == ref].set_index(keys[:3])["sigma"]
+    t = t.join(sref.rename("sig_ref"), on=keys[:3])
+    out = t.assign(o=np.abs(t["res"]) > 3 * t["sig_ref"]).groupby(keys)["o"].mean().rename("outlier")
+    s = s.join(out, on=keys)
+    s["K"] = s["K"].astype(int)
+    return s
+
+
+def _scan_base(m):
+    for suf in SCAN_SUFFIX:
+        if m.endswith(suf):
+            return m[:-len(suf)], SCAN_SUFFIX[suf]
+    return m, None
+
+
+@figure("scan_window")
+def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0):
+    """Windowed (+-15 deg, *_w15, dashed) vs full-circle (*_full, solid) searches of the same
+    estimator on the same samples (configs/scan_window.yaml), at one pitch; only estimators with
+    both variants are drawn. Columns: theta_true;
+    rows: sigma, bias, RMSE about the truth, the fraction of estimates at or beyond +-window
+    (boundary hits for a window, would-be clips for the rest) and the outlier rate (|res| > 3 sigma
+    of the unclipped `ref`). Black: `ref` (solid) and `ref` clipped to +-window post hoc (dashed),
+    the comparator that carries the same prior as the window. Stats: scan_window_stats."""
+    t = run.trials
+    if t is None:
+        raise ValueError("needs trials (per-trial estimates)")
+    if "sweep_var" in t and (t["sweep_var"] == "N").any():
+        t = t[t["sweep_var"] == "N"]
+    p = float(pitch if pitch is not None else sorted(t["pitch_mm"].unique())[-1])
+    t = t[np.isclose(t["pitch_mm"], p)]
+    have = set(t["method"])
+    both = {b for b, k in map(_scan_base, have) if k and {b + suf for suf in SCAN_SUFFIX} <= have}
+    ms = [m for m in (methods or dict.fromkeys(t["method"])) if m in have and _scan_base(m)[0] in both]
+    s = scan_window_stats(t[t.method.isin(ms + [ref])], ref=ref, window=window)
+    ths = sorted(s["theta_true"].unique())
+    rows = [("sigma", r"$\sigma_\theta$ [deg]"), ("bias", r"bias [deg]"),
+            ("rmse", r"RMSE about $\theta_{\rm true}$ [deg]"),
+            ("hit", rf"fraction $|\hat\theta| \geq {window:g}^\circ$"),
+            ("outlier", rf"outliers: $|{{\rm res}}| > 3\sigma$({ref})")]
+    fig, axes = plt.subplots(len(rows), len(ths), figsize=(4.6 * len(ths), 3.0 * len(rows)),
+                             sharex=True, sharey="row", squeeze=False)
+    lines = [(m, *_scan_base(m)) for m in ms] + [(ref, "centroid", "full"), (f"{ref}_clip", "centroid", "window")]
+    for j, th in enumerate(ths):
+        d0 = s[s.theta_true == th]
+        for i, (col, ylab) in enumerate(rows):
+            ax = axes[i, j]
+            for m, base, kind in lines:
+                d = d0[d0.method == m].sort_values("N")
+                if d.empty:
+                    continue
+                c = "#1f1f1f" if base == "centroid" else SCAN_COLORS.get(base, "#7f7f7f")
+                mk = "s" if base == "centroid" else SCAN_MARKERS.get(base, "o")
+                ax.plot(d["N"], d[col], color=c, marker=mk, ms=6, lw=2 if kind == "full" else 1.6,
+                        ls="-" if kind == "full" else "--", mfc=c if kind == "full" else "white", mew=1.4)
+            if col == "bias":
+                ax.axhline(0, color="#52514e", lw=1)
+            if col in ("hit", "outlier"):
+                ax.set_ylim(-0.03, 1.03)
+            ax.set_xscale("log")
+            ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+            if col == "sigma":  # linear: a window's sigma is 0 when every trial sits on its edge
+                win = "inside" if abs(th) < window else "outside"
+                ax.set_title(rf"$\theta_{{\rm true}} = {th:g}^\circ$ ({win} the $\pm{window:g}^\circ$ window)")
+            if j == 0:
+                ax.set_ylabel(ylab)
+            if i == len(rows) - 1:
+                ax.set_xlabel(r"usable events $N$")
+    h = [Line2D([], [], color=SCAN_COLORS.get(b, "#7f7f7f"), marker=SCAN_MARKERS.get(b, "o"), lw=2, label=b)
+         for b in dict.fromkeys(_scan_base(m)[0] for m in ms)]
+    h += [Line2D([], [], color="#1f1f1f", marker="s", lw=2, label=ref),
+          Line2D([], [], color="#1f1f1f", marker="s", mfc="white", ls="--", lw=1.6,
+                 label=rf"{ref} clipped to $\pm{window:g}^\circ$"),
+          Line2D([], [], color="#52514e", lw=2, label="full-circle search (5° + 1° zoom)"),
+          Line2D([], [], color="#52514e", lw=1.6, ls="--", label=rf"$\pm{window:g}^\circ$ window search")]
+    K = int(s["K"].min())
+    fig.suptitle(rf"Search window vs full circle, same samples ($\Delta x = {p:g}$ mm, K = {K})", y=0.995)
+    fig.legend(handles=h, loc="upper center", ncol=5, fontsize=8.5, bbox_to_anchor=(0.5, 0.975))
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
+
+
 @figure("smearing")
 def smearing(run, methods=None):
     """sigma_theta vs Gaussian position smearing, one panel per pitch."""

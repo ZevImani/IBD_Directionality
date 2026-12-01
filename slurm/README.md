@@ -21,9 +21,9 @@ The 2026-11-16 model:
 | `cnn_capacity.sh` | cnn_capacity (ran 2026-11-28, job 64372883, 4 workers) | 581 s of tasks on 4 workers sharing 1 GPU (run.py 148 s; modelled 790 s on one worker) | 5.8 min, 8.0 GiB modelled; **4.3 min, 4.72 GiB measured** | iaifi_gpu, 1 A100, 4 cores, 6 GB (was 10), 6 min (was 12); `-c 1 --mem=3G -t 00:15:00` for one worker (modelled from this run) |
 | `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.08 CPU-h | ~4.0 min modelled; **4.7 min, 1.23 GiB measured** (job 64372939; 16–17 / 6 / 2 s per θ) | sapphire, 4 cores, 1.6 GB (was 2.2), 6 min (finer pitches: use `crlb.sh`'s 2.2 GB) |
 | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
-| `scan_window.sh` | scan_window (27 tasks, K = 200; timed 2026-11-30: K = 2 run 174.5 s on one core + MIG slice, interactive 65086304; N = 1k task 16.5 s = 13.9 `emd_exact_full` CPU + 2.9 GPU (2.7 Sinkhorn) + 0.4 rest) | 4.6 worker-h on one core (x100); GPU ~45 min of MIG-slice time, ~18 min on a full A100 at 2.5x | **modelled**: 35.3 min (N = 1k tasks ~1950 s each in wave 1 = 1.2 CPU load + 9-way GPU queueing (MVA), + ~165 s start-up/plots), 11.7 GiB (0.7 main + 11 x ~1.0 per CUDA worker; K = 2 single process 1.41 GiB); GPU ~28 of 80 GB | iaifi_gpu, 1 A100, 11 cores, 14 GB, 41 min (1.15x). 10 workers would tie the small-task tail (1944 s) with the N = 1k tasks; times out if the full-A100 speed-up over a MIG slice is below ~1.6x |
+| `scan_window.sh` | scan_window (27 tasks, K = 200). Job 65105639 (11 workers, 41 min) timed out with 20 of 27 grid points done (all 18 N ≤ 300 and 2 of 9 N = 1k); the script now passes `--resume` whenever `logs/config.yaml` exists, like `paper_angle.sh` | Remaining 7 N = 1k tasks: **measured** 2405–2416 s per task in 65105639 (12.0 s per trial; a lower bound for the 7 lost tasks, still running at 2418 s), 1.24× the superseded K = 2 model (~1950 s) | 43–44 min on 7 workers in one wave (2420–2500 s of tasks + 50 s start-up + ~90 s plots, unmeasured); memory 8.25 GiB measured at 11 workers (~5.5 GiB modelled at 7); GPU ~18 of 80 GB | iaifi_gpu, 1 A100, 7 cores (was 11), 10 GB (was 14), 53 min (was 41). Fresh run: `sbatch -c 11 --export=ALL,JOBS=11 slurm/scan_window.sh` (same `-t` and `--mem`) |
 
-**Measured on the first full runs (2026-11-16 to 11-28, `seff`/`sacct`):**
+**Measured on the first full runs (2026-11-16 to 11-30, `seff`/`sacct`):**
 
 | Job | Expected | Wall time | Peak memory | CPU efficiency |
 |---|---|---|---|---|
@@ -36,6 +36,7 @@ The 2026-11-16 model:
 | `crlb_angle.sh` (64372939, 2026-11-28) | 4.0 min, ~1.7 GiB | 4.7 min | 1.23 GiB (1,292,780 KiB): `--mem` 2200M → 1600M, `-t` 6 min kept | — |
 | `paper_angle.sh` (64386735, 2026-11-28, 40 workers, holy8a30310) | 17.5 min, 20.7 GiB | **TIMEOUT** at 23:11: the 30 N = 300 tasks finished (135–320 s each), but none of the 30 N = 3k tasks did (1361 s each, so > 2.67 s per trial) | 17.0 GiB (17,774,416 KiB) | — |
 | `paper_angle.sh` resume (64537940, 2026-11-28, 15 workers, holy8a24111) | 32.4 min, 7.95 GiB | 28.7 min (run 27.7): the 30 N = 3k tasks took 817–860 s at 150/50 mm in wave 1, 802–823 s (50 mm) and 741–752 s (5 mm) in wave 2 | 7.80 GiB (8,182,728 KiB) | — |
+| `scan_window.sh` (65105639, 2026-11-30, 11 workers, 1 A100-80GB, holygpu8a27103) | 35.3 min, 11.7 GiB | **TIMEOUT** at 41:07: the 18 N ≤ 300 tasks finished (N = 300 212–222 s, N = 100 56–63 s); 2 of the 9 N = 1k tasks finished at 2405 and 2416 s, the other 7 were lost at 2418 s (modelled 1950 s) | 8.25 GiB (8,653,844 KiB) | — |
 
 **Cost per trial at N = 3k against workers per node (sapphire, Xeon 8480CL; the same 7 methods: centroid ×2, `fnd_parab`, four `emd_sliced` variants with templates of up to 60k events; no `emd_exact`):**
 

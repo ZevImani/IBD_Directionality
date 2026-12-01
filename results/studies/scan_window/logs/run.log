@@ -1,0 +1,42 @@
+[19:03:24] Started 2026-11-30T19:03:24 on holygpu8a27103.rc.fas.harvard.edu | slurm job 65105639 | python 3.8.12, numpy 1.24.4 | run.py configs/scan_window.yaml --jobs 11
+[19:03:24] Loading events (default dataset) ...
+[19:03:39] 8,999,997 events | 27 grid points x K=200 | methods: centroid_cont, centroid_disc, emd_sliced_w15, emd_sliced_max_w15, mmd_energy_w15, mmd_gaussian50_w15, mmd_laplacian50_w15, emd_sliced_full, emd_sliced_max_full, mmd_energy_full, mmd_gaussian50_full, mmd_laplacian50_full, emd_exact_full, emd_sinkhorn_full | jobs=11
+[19:07:21] (1/27) dx=150 N=300 th=0: N=300 R=300 K=200 (222.5s)
+[19:07:22] (2/27) dx=150 N=300 th=10: N=300 R=300 K=200 (222.5s)
+[19:10:55] (3/27) dx=150 N=300 th=25: N=300 R=300 K=200 (214.3s)
+[19:10:56] (4/27) dx=50 N=300 th=0: N=300 R=300 K=200 (214.9s)
+[19:14:32] (5/27) dx=50 N=300 th=10: N=300 R=300 K=200 (216.3s)
+[19:14:34] (6/27) dx=50 N=300 th=25: N=300 R=300 K=200 (217.8s)
+[19:18:08] (7/27) dx=5 N=300 th=0: N=300 R=300 K=200 (216.0s)
+[19:18:09] (8/27) dx=5 N=300 th=10: N=300 R=300 K=200 (214.6s)
+[19:19:06] (9/27) dx=150 N=100 th=0: N=100 R=100 K=200 (57.7s)
+[19:20:04] (10/27) dx=150 N=100 th=10: N=100 R=100 K=200 (57.9s)
+[19:21:02] (11/27) dx=150 N=100 th=25: N=100 R=100 K=200 (57.8s)
+[19:21:40] (12/27) dx=5 N=300 th=25: N=300 R=300 K=200 (212.5s)
+[19:22:00] (13/27) dx=50 N=100 th=0: N=100 R=100 K=200 (57.6s)
+[19:22:39] (14/27) dx=50 N=100 th=10: N=100 R=100 K=200 (58.3s)
+[19:23:03] (15/27) dx=50 N=100 th=25: N=100 R=100 K=200 (63.3s)
+[19:23:37] (16/27) dx=5 N=100 th=0: N=100 R=100 K=200 (58.0s)
+[19:24:01] (17/27) dx=5 N=100 th=10: N=100 R=100 K=200 (58.2s)
+[19:24:32] (18/27) dx=5 N=100 th=25: N=100 R=100 K=200 (55.7s)
+[19:43:43] (19/27) dx=50 N=1000 th=25: N=1000 R=1000 K=200 (2404.7s)
+[19:43:55] (20/27) dx=5 N=1000 th=10: N=1000 R=1000 K=200 (2415.9s)
+[00:31:34] Started 2026-12-01T00:31:34 on holygpu8a27102.rc.fas.harvard.edu | slurm job 65171119 | python 3.8.12, numpy 1.24.4 | run.py configs/scan_window.yaml --jobs 7 --resume
+[00:31:34] Loading events (default dataset) ...
+[00:31:43] 8,999,997 events | 27 grid points x K=200 | methods: centroid_cont, centroid_disc, emd_sliced_w15, emd_sliced_max_w15, mmd_energy_w15, mmd_gaussian50_w15, mmd_laplacian50_w15, emd_sliced_full, emd_sliced_max_full, mmd_energy_full, mmd_gaussian50_full, mmd_laplacian50_full, emd_exact_full, emd_sinkhorn_full | jobs=7
+[00:31:43] Resuming: 20 of 27 grid points already in trials.csv, 7 to run
+[01:08:25] (1/7) dx=50 N=1000 th=10: N=1000 R=1000 K=200 (2201.4s)
+[01:08:58] (2/7) dx=5 N=1000 th=25: N=1000 R=1000 K=200 (2234.7s)
+[01:09:21] (3/7) dx=5 N=1000 th=0: N=1000 R=1000 K=200 (2257.4s)
+[01:10:16] (4/7) dx=50 N=1000 th=0: N=1000 R=1000 K=200 (2313.1s)
+[01:10:56] (5/7) dx=150 N=1000 th=0: N=1000 R=1000 K=200 (2352.8s)
+[01:12:11] (6/7) dx=150 N=1000 th=10: N=1000 R=1000 K=200 (2427.8s)
+[01:12:19] (7/7) dx=150 N=1000 th=25: N=1000 R=1000 K=200 (2436.1s)
+[01:12:20] Finished 2026-12-01T01:12:20, 2437.1s -> /n/home11/zimani/emd_paper/results/studies/scan_window/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/scan_window_p150.png
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/scan_window_p50.png
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/scan_window_p5.png
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/scan_window_p50_disc.png
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/solver.png
+[plot] /n/home11/zimani/emd_paper/results/studies/scan_window/plots/solver_paper_main.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/scan_window

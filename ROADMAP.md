@@ -11,7 +11,7 @@ Living goal tracker, maintained by `/emd-manage` (`.claude/skills/emd-manage/SKI
 4. **LDM generator**: generated IBD events keep the properties the analysis relies on (closure).
 
 ## Running / waiting on
-- Nothing queued (2026-11-29). No study is waiting on compute.
+- **`scan_window` ready to submit (2026-11-30):** `sbatch slurm/scan_window.sh` (iaifi_gpu, 1 A100, 11 cores, 14G, 41 min, modelled from a K = 2 timing on interactive gpu_test job 65086304: 174.5 s on one worker; at N = 1k, 13.9 s of the 16.5 s per task is `emd_exact_full` on CPU). The request assumes a full A100 is ≥ 1.6× a MIG slice for the geomloss part; if it times out, rerun with `-t 00:50:00`. Afterwards: resize from `sacct`, write the findings (README issue 11 + a scan-window issue), tick the two Max items.
 - Done 2026-11-28: `paper_angle` (jobs 64386735 + 64537940 resumed, `24130a5`; 28:42, MaxRSS 7.80 GiB against 41 min / 10G), `crlb_angle` (job 64372939, `2e67bcb`) and `cnn_capacity` (job 64372883, `737de5c`; rerun on interactive 64386842, `690bb04`).
 
 ## Max's review (2026-11-29; `emails/ZEV_PAPER_C_RESULTS_REVIEW_2026-11-29.md`)

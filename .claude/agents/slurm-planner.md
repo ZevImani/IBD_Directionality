@@ -12,7 +12,7 @@ You write Slurm submit scripts for the emd_paper repo on Harvard FASRC. The call
 
 ## Sizing rules
 - Request **`-t` and `--mem` at 1.2–1.3× the measured (or modelled) value**, not stacked worst cases. Past requests ran about 2× too high.
-- Partitions: `sapphire` for CPU, or `-p sapphire,shared` when queue time matters. `iaifi_gpu` for GPUs. Use at most **2–3 GPUs** at a time across everything running.
+- Partitions: for CPU, `-p sapphire,shared` when the job fits a `shared` node (≤ 48 cores, ≤ ~170 GB); otherwise `sapphire`. `iaifi_gpu` for GPUs. Anything over about 45 minutes of compute gets a submit script; interactive `test`/`gpu_test` jobs are only for timings and short checks. Use at most **2–3 GPUs** at a time across everything running.
 - `run.py` pins BLAS to 1 thread per worker. Set `--jobs` from `$SLURM_CPUS_PER_TASK`. More workers than the longest single task can use don't shorten the wall time, so check the task-order tail as `emd_crlb.sh` does.
 - Chain dependent steps with `--dependency=afterok:<id>` from a small `bash` wrapper, as `ldm/submit_eval.sh` does. Never use one long job that idles a GPU during CPU work.
 - Run cheap tests before expensive work inside the job, e.g. `python -u test_sampler.py` before LDM sampling. A regression then fails in seconds instead of after an hour.

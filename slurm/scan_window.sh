@@ -15,6 +15,8 @@
 # State on 2026-12-01: first K = 200 run, job 65105639, TIMED OUT (details below). trials.csv holds 20 of 27
 #   grid points (56,000 rows = 20 x 200 x 14 methods): all 18 N <= 300 points, and N = 1k at (50 mm, 25 deg)
 #   and (5 mm, 10 deg). 7 N = 1k grid points remain. This request is sized for that resume.
+# DONE 2026-12-01: resume job 65171119 ran the 7 N = 1k points (tasks 2201-2436 s, wall 41:56 of 53 min,
+#   MaxRSS 5.44 GiB of 10G, plots 27 s). All 27 grid points are in trials.csv; resubmitting is a no-op resume.
 #
 # MEASURED, job 65105639 (2026-11-30, iaifi_gpu, 1 A100-SXM4-80GB, holygpu8a27103, -c 11, --mem=14G, -t 41 min):
 #   TIMEOUT at 41:07. Job start 19:02:50 -> GPU checks done, script echo 19:03:16 (26 s: conda, nvidia-smi,

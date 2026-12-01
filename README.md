@@ -102,6 +102,8 @@ For each grid point (augmentation × pitch × N or n_total × θ_true), the engi
 3. **Runs K trials.** Each trial draws 2N disjoint usable events: N form the reference at θ = 0, and N form the measurement, rotated CCW by θ_true.
 4. **Estimates.** Every method returns θ̂, and the engine writes one row per trial and method to `trials.csv`.
 
+`logs/run.log` records where and how each run (or resume) started: host, Slurm job, Python and numpy versions, the command, and, since 2026-12-01, the git commit and branch. If tracked files outside `results/` differ from that commit, the line says DIRTY, lists them, and saves the diff to `logs/git_diff_<start time>.patch` (a fresh run deletes old patches; a resume adds one). Runs before 2026-12-01 have no commit recorded; `run.log` start times against `git log` give an approximate mapping.
+
 `summary.csv` holds, per grid point and method: `K mean bias sigma sigma_err sigma_circ rho Theta Theta_err Theta_exp eta`.
 σ is the ddof=1 std of θ̂ − θ_true about its circular mean, and `sigma_err` = σ/√(2(K−1)).
 Θ = σ√N, Θ_exp = σ√n_total and η = (theta0/Θ)².

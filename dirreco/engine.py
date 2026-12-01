@@ -24,7 +24,7 @@ import pandas as pd
 import yaml
 
 from . import augment as aug
-from .data import Geometry, load_events, pool_size, theta0_disp
+from .data import REPO, Geometry, load_events, pool_size, theta0_disp
 from .methods import build
 from .methods.template import ScanMethod
 
@@ -252,6 +252,35 @@ def _done_keys(out_csv, K):
     return set(keys)
 
 
+def git_receipt(logs_dir, stamp):
+    """One-line description of the code state for run.log: commit, branch, and whether tracked files
+    outside results/ differ from it (results/ is excluded: other runs rewrite their tracked logs and
+    plots). If they do, the diff is saved to logs_dir/git_diff_<stamp>.patch so the run can be tied
+    to the exact code. Untracked files are not checked. Never raises."""
+    import subprocess
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, text=True,
+                              timeout=30, check=True).stdout.rstrip()  # keep porcelain's leading status column
+    try:
+        commit = git("rev-parse", "HEAD")
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        code = [".", ":(exclude)results"]
+        changed = git("status", "--porcelain", "--untracked-files=no", "--", *code).splitlines()
+    except Exception as e:                      # no git, not a repo, timeout
+        return f"git: unavailable ({type(e).__name__})"
+    if not changed:
+        return f"git {commit} ({branch}, clean outside results/)"
+    patch = Path(logs_dir) / f"git_diff_{stamp}.patch"
+    try:
+        patch.write_text(git("diff", "HEAD", "--", *code) + "\n")
+        where = f"diff in logs/{patch.name}"
+    except Exception as e:
+        where = f"diff not saved ({type(e).__name__})"
+    files = ", ".join(l[3:] for l in changed[:8]) + (" ..." if len(changed) > 8 else "")
+    return f"git {commit} ({branch}, DIRTY: {len(changed)} tracked file(s) changed outside results/: {files}; {where})"
+
+
 def run(cfg, out_dir, jobs=1, resume=False):
     """Run a resolved config: writes config.yaml and trials.csv (or landscape.csv)
     into out_dir/logs/ and prints timestamped progress, including when and where it ran
@@ -271,10 +300,14 @@ def run(cfg, out_dir, jobs=1, resume=False):
     if not resume:
         with open(out_dir / "logs" / "config.yaml", "w") as f:
             yaml.safe_dump(cfg, f, sort_keys=False)
+        for old in (out_dir / "logs").glob("git_diff_*.patch"):   # belong to the run being replaced
+            old.unlink()
 
-    log(f"Started {datetime.now().isoformat(timespec='seconds')} on {platform.node()}"
+    started = datetime.now()
+    log(f"Started {started.isoformat(timespec='seconds')} on {platform.node()}"
         f" | slurm job {os.environ.get('SLURM_JOB_ID', '-')} | python {platform.python_version()},"
         f" numpy {np.__version__} | {' '.join(sys.argv)}")
+    log(git_receipt(out_dir / "logs", f"{started:%Y%m%dT%H%M%S}"))
     log(f"Loading events ({cfg.get('data') or 'default dataset'}) ...")
     _POOL = load_events(**(cfg.get("data") or {}))
     _POOL.disp                     # computed once here, so forked workers share it instead of each copying

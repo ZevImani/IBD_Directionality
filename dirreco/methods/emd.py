@@ -324,7 +324,10 @@ class EMDSliced(PointCloudScan):
     reduce: mean = sliced W1 (as `sw`); max = max-sliced W1 (worst direction).
     Each distinct measurement direction is sorted once per scan (see _meas_directions). With
     n_proj dividing 180 (36, 45, 60, 90, 180) and whole-degree scan angles there are at most 180
-    sorts per loss call, however many angles and slices; n_proj = 32 gets less reuse."""
+    sorts per loss call, however many angles and slices; n_proj = 32 gets less reuse.
+    device: None (default) runs equal sizes in numpy on the CPU and ref_mult > 1 in torch (GPU if
+    available). Setting it ("cuda" or "cpu") also sends equal sizes through the torch path, as
+    c = 1: the same loss (selftest_emd checks 0 and 1, < 1e-9 mm), for large N on a GPU."""
 
     def __init__(self, n_proj=32, reduce="mean", discrete=False, device=None, **kw):
         super().__init__(**kw)
@@ -344,7 +347,7 @@ class EMDSliced(PointCloudScan):
             lat = HopLattice(meas, ref, geom)
             return _lattice_sliced_w1(lat, lat.templates(-self.phis), self.n_proj, self.reduce)
         x, y, xr, yr = self.clouds(meas, ref, geom)
-        if len(x) != len(xr):
+        if len(x) != len(xr) or self.device is not None:
             return self._loss_large_ref(x, y, xr, yr, ref)
         a_deg, base, inv, flip = _meas_directions(self.n_proj, self.phis)
         a = np.radians(a_deg)

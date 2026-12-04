@@ -1,19 +1,22 @@
+GPU 0: NVIDIA A100-SXM4-40GB (UUID: GPU-39166c9d-3031-31cb-f77d-d62cb3f889f9)
+  MIG 3g.20gb     Device  0: (UUID: MIG-94df735d-54d3-575a-b9cd-d15faa82c62f)
 0. emd_sliced shared measurement sorts == per-angle sorts
   PASS  n_proj 32, mean, scan [-180, 175, 5]: numpy and torch (c=1) max diff 7.1e-15 mm
   PASS  n_proj 32, mean, scan [27, 37, 1]: numpy and torch (c=1) max diff 3.6e-15 mm
-  PASS  n_proj 32, mean, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 8.9e-16 mm
-  PASS  n_proj 32, max, scan [-180, 175, 5]: numpy and torch (c=1) max diff 3.6e-14 mm
-  PASS  n_proj 32, max, scan [27, 37, 1]: numpy and torch (c=1) max diff 7.1e-15 mm
-  PASS  n_proj 32, max, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 1.4e-14 mm
-  PASS  n_proj 36, mean, scan [-180, 175, 5]: numpy and torch (c=1) max diff 1.1e-14 mm
+  PASS  n_proj 32, mean, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 1.8e-15 mm
+  PASS  n_proj 32, max, scan [-180, 175, 5]: numpy and torch (c=1) max diff 1.8e-14 mm
+  PASS  n_proj 32, max, scan [27, 37, 1]: numpy and torch (c=1) max diff 1.6e-14 mm
+  PASS  n_proj 32, max, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 8.9e-15 mm
+  PASS  n_proj 36, mean, scan [-180, 175, 5]: numpy and torch (c=1) max diff 7.1e-15 mm
   PASS  n_proj 36, mean, scan [27, 37, 1]: numpy and torch (c=1) max diff 3.6e-15 mm
-  PASS  n_proj 36, mean, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 3.6e-15 mm
-  PASS  n_proj 36, max, scan [-180, 175, 5]: numpy and torch (c=1) max diff 7.1e-14 mm
-  PASS  n_proj 36, max, scan [27, 37, 1]: numpy and torch (c=1) max diff 5.3e-15 mm
-  PASS  n_proj 36, max, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 2.1e-14 mm
+  PASS  n_proj 36, mean, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 2.7e-15 mm
+  PASS  n_proj 36, max, scan [-180, 175, 5]: numpy and torch (c=1) max diff 1.4e-14 mm
+  PASS  n_proj 36, max, scan [27, 37, 1]: numpy and torch (c=1) max diff 8.9e-15 mm
+  PASS  n_proj 36, max, scan [-3, 3, 0.7]: numpy and torch (c=1) max diff 7.1e-15 mm
 1. emd_sliced large-template path
-  PASS  c=1 torch == numpy (max diff 3.55e-15 mm)
-  PASS  c=5 == scipy brute force (max diff 4.44e-15 mm)
+  PASS  c=1 torch == numpy (max diff 1.78e-15 mm)
+  PASS  device cuda: loss() == numpy (max diff 1.78e-15 mm)
+  PASS  c=5 == scipy brute force (max diff 2.66e-15 mm)
   PASS  c=20 + zoom: cached reference sort == rebuilt each stage (max diff 0.0e+00 deg)
 2. cloud-in-cell template == Monte Carlo over vertex cell phases
   PASS  pitch 150 mm, psi 0 deg: total variation 1.07e-03 (MC noise ~2.3e-03), sum T = 1.000000
@@ -39,35 +42,39 @@ ALL PASS
 5. seconds per estimate (pitch 50 mm, one estimate each)
   N=   300 centroid_cont             0.000 s
   N=   300 centroid_disc             0.000 s
-  N=   300 emd_sliced                0.011 s
-  N=   300 emd_sliced_t20            0.110 s
-  N=   300 emd_exact                 0.564 s
-  N=   300 emd_sliced_disc           0.004 s
+  N=   300 emd_sliced                0.010 s
+  N=   300 emd_sliced_t20            0.019 s
+  N=   300 emd_exact                 0.535 s
+  N=   300 emd_sliced_disc           0.003 s
   N=   300 emd_sliced_disc_t20       0.018 s
-  N=   300 emd_exact_disc            0.016 s
-  N=   300 emd_exact_disc_t20        0.035 s
+  N=   300 emd_exact_disc            0.017 s
+  N=   300 emd_exact_disc_t20        0.034 s
   N=  1000 centroid_cont             0.000 s
   N=  1000 centroid_disc             0.000 s
-  N=  1000 emd_sliced                0.042 s
-  N=  1000 emd_sliced_t20            0.372 s
-  N=  1000 emd_exact                 6.420 s
+  N=  1000 emd_sliced                0.038 s
+  N=  1000 emd_sliced_t20            0.020 s
+  N=  1000 emd_exact                 6.245 s
   N=  1000 emd_sliced_disc           0.006 s
-  N=  1000 emd_sliced_disc_t20       0.061 s
+  N=  1000 emd_sliced_disc_t20       0.063 s
   N=  1000 emd_exact_disc            0.023 s
-  N=  1000 emd_exact_disc_t20        0.085 s
+  N=  1000 emd_exact_disc_t20        0.088 s
   N=  3000 centroid_cont             0.000 s
   N=  3000 centroid_disc             0.000 s
-  N=  3000 emd_sliced                0.149 s
-  N=  3000 emd_sliced_t20            1.162 s
-  N=  3000 emd_sliced_disc           0.011 s
-  N=  3000 emd_sliced_disc_t20       0.134 s
-  N=  3000 emd_exact_disc            0.035 s
-  N=  3000 emd_exact_disc_t20        0.166 s
+  N=  3000 emd_sliced                0.142 s
+  N=  3000 emd_sliced_t20            0.021 s
+  N=  3000 emd_sliced_disc           0.010 s
+  N=  3000 emd_sliced_disc_t20       0.175 s
+  N=  3000 emd_exact_disc            0.034 s
+  N=  3000 emd_exact_disc_t20        0.204 s
   N= 10000 centroid_cont             0.000 s
   N= 10000 centroid_disc             0.000 s
-  N= 10000 emd_sliced                0.568 s
-  N= 10000 emd_sliced_t20            4.305 s
-  N= 10000 emd_sliced_disc           0.028 s
-  N= 10000 emd_sliced_disc_t20       0.480 s
-  N= 10000 emd_exact_disc            0.065 s
-  N= 10000 emd_exact_disc_t20        0.527 s
+  N= 10000 emd_sliced                0.561 s
+  N= 10000 emd_sliced_t20            0.036 s
+  N= 10000 emd_sliced_disc           0.029 s
+  N= 10000 emd_sliced_disc_t20       0.539 s
+  N= 10000 emd_exact_disc            0.067 s
+  N= 10000 emd_exact_disc_t20        0.584 s
+
+real	1m15.324s
+user	0m23.313s
+sys	0m2.250s

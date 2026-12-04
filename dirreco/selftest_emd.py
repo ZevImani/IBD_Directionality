@@ -4,7 +4,8 @@
 
 0. emd_sliced (numpy and torch paths) equals the old per-angle-sort loss, on and off the
    1-deg direction grid, for n_proj 32 and 36, mean and max.
-1. emd_sliced large-template path: c = 1 equals the equal-size numpy path; c = 5 equals
+1. emd_sliced large-template path: c = 1 equals the equal-size numpy path, also via loss() with
+   `device` set (the opt-in torch route for equal sizes); c = 5 equals
    brute-force 1D W1 (scipy) averaged over the same directions; with ref_mult 20 and zoom, the
    reference sort cached across the scan stages (_sorted_ref) gives the identical estimate.
 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
@@ -66,6 +67,11 @@ def check_sliced_large_ref(ev, rng):
     a = m.loss(meas, ev.take(idx[n:2 * n]), None)
     b = m._loss_large_ref(x, y, xr, yr)
     ok &= _ok(np.allclose(a, b, rtol=1e-10, atol=1e-9), f"c=1 torch == numpy (max diff {np.abs(a - b).max():.2e} mm)")
+    import torch
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    md = build("d", {"type": "emd_sliced", "scan": [-20, 20, 5], "device": dev})
+    b = md.loss(meas, ev.take(idx[n:2 * n]), None)              # device set: equal sizes via torch
+    ok &= _ok(np.allclose(a, b, rtol=1e-10, atol=1e-9), f"device {dev}: loss() == numpy (max diff {np.abs(a - b).max():.2e} mm)")
     x, y, xr, yr = m.clouds(meas, ref, None)                     # c = 5
     got = m._loss_large_ref(x, y, xr, yr)
     dirs = _directions(m.n_proj)

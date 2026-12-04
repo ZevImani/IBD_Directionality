@@ -21,13 +21,14 @@
 # Times on a full A100 (iaifi_gpu) should be <= these; up to ~2.5x faster for the 81x81 images.
 #   Host RAM: 2.4 GB peak (9M-event pool 0.8 GB + per-pitch split + CUDA context) -> --mem=6G.
 #   CPU: one core 100% busy (the Python thread launching kernels; data are made on the GPU),
-#        so more cores do not help; -c 2 leaves one for I/O and driver threads.
+#        so more cores do not help -> -c 1. Job 63825937 (-c 2, 5.1 h) used 0.99 cores (FASRC
+#        utilization email, 2026-12-02); the spare core sat idle.
 #   Disk: best.pt + last.pt, ~300 MB each (weights + AdamW state).
 # After a job, `seff <jobid>` shows what it actually used.
 #SBATCH -J cnn_train
 #SBATCH -p iaifi_gpu
 #SBATCH --gres=gpu:1
-#SBATCH -c 2
+#SBATCH -c 1
 #SBATCH --mem=6G
 #SBATCH -t 0-01:00
 #SBATCH -o cnn/logs/%x_%j.out

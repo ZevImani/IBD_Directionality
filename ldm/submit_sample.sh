@@ -12,11 +12,19 @@
 #   evaluate.py: ~1 min, 1.6 GB (measured on CPU).
 #   Default request fits 2M events at 1000 steps: 1.2 x 77 min -> -t 0-01:35. For 9M events pass
 #   -t 0-06:45 on the sbatch line. Host RAM for sampling not measured (estimate ~3.5 GB for 9M) -> 5G.
+#   iaifi_gpu is full A100-SXM4-80GB, 2.5x the MIG rate: 0.88 ms/event for DDIM-1000 or ancestral
+#     (job 63825910, e137_ddpm: 2M in 1754 s, job 31.9 min, MaxRSS 0.70 GB with evaluate.py).
+#     10M ancestral (e137_ddpm_10M, 2026-12-03): 10M x 0.88 ms = 147 min + ~2 min evaluate, x1.15
+#     -> -t 0-02:55. Host RAM not measured at 10M: ~0.85 GB of float64 arrays on top of 0.7 GB -> --mem=3G.
+#     Measured (job 65961442, 2026-12-04): 2:29:00 (sampling 8748 s = 0.87 ms/event), MaxRSS 1.07 GB.
+#     sbatch -t 0-02:55 --mem=3G submit_sample.sh logs/2026-11-17T00-25-22_ibd-ddpm/checkpoints/epoch=000137.ckpt \
+#         e137_ddpm_10M 10000000 --ddim-steps 0 --seed 2
 #   sample.py writes its measured time to samples/<name>/meta.json ("seconds").
+#   CPU: one Python thread drives the GPU -> -c 1 (ldm_eval_gen at -c 2 used ~0.93 cores, 2026-11-24/26).
 #SBATCH -J ldm_sample
 #SBATCH -p iaifi_gpu
 #SBATCH --gres=gpu:1
-#SBATCH -c 2
+#SBATCH -c 1
 #SBATCH --mem=5G
 #SBATCH -t 0-01:35
 #SBATCH -o logs/slurm-%x-%j.out

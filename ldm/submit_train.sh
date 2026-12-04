@@ -13,7 +13,8 @@
 #     check_val_every_n_epoch: 2, 150 epochs = 150 x 63 s + 75 x 62 s = 3.9 h -> -t 0-04:45.
 #     A full A100 should be faster (not measured).
 #   Memory: GPU peak 1.75 GB; host RSS peak 1.71 GB -> --mem=3G.
-#   CPU: one Python thread drives the GPU; data are batched in-process (num_workers=0) -> -c 2.
+#   CPU: one Python thread drives the GPU; data are batched in-process (num_workers=0) -> -c 1
+#     (the GPU jobs at -c 2 used ~1 core, FASRC utilization email 2026-12-02).
 # Cheaper variants (pass on the command line; the time scales accordingly):
 #   lightning.trainer.check_val_every_n_epoch=5   -> 150 x 63 + 30 x 62 s = 3.1 h  (sbatch -t 0-03:45)
 #   Changing max_epochs: also set model.params.scheduler_config.params.max_decay_steps=<epochs x 1587>.
@@ -22,7 +23,7 @@
 #SBATCH -J ldm_train
 #SBATCH -p iaifi_gpu
 #SBATCH --gres=gpu:1
-#SBATCH -c 2
+#SBATCH -c 1
 #SBATCH --mem=3G
 #SBATCH -t 0-04:45
 #SBATCH -o logs/slurm-%x-%j.out

@@ -20,7 +20,9 @@
 #
 # Requests = ~1.25x the cost MEASURED on the first run (2026-11-24, jobs 63312878 / 63312881, 2M events):
 #   Job 1: 32.4 min, MaxRSS 0.8 GB on an A100-SXM4-80GB (iaifi_gpu): sampling 1756 s = 0.88 ms/event at
-#     DDIM-1000 (2.5x the MIG-slice rate), evaluate.py ~2 min -> 1 GPU, 2 cores, 2G, 0:42.
+#     DDIM-1000 (2.5x the MIG-slice rate), evaluate.py ~2 min -> 1 GPU, 1 core, 2G, 0:42.
+#     CPU: jobs 63312878 / 63475903 / 63825910 at -c 2 used 0.91-0.93 cores (FASRC utilization email,
+#     2026-12-02): one Python thread drives the GPU, so -c 1.
 #     Re-run 63475903 (e137_fix, 2026-11-24): 31.5 min, 0.76 GB. 0:42 = 1.3x; 2G is 2.5x but tiny.
 #     For N=9M pass GPU_TIME=02:50:00 (9M x 0.88 ms = 132 min + evaluate, x1.25; memory not measured at 9M).
 #   Job 2: 25.0 min, MaxRSS 2.5 GB. Each run is bounded by its slowest N=10k grid point (K=1000 trials,
@@ -52,7 +54,7 @@ if [[ -z "${SLURM_JOB_ID:-}" ]]; then
     # Email: job 1 only on failure (job 2 is then cancelled), job 2 on end or failure -> one mail per outcome.
     # Mail goes to the address on your cluster account; MAIL_USER=<address> overrides it.
     MAIL=(${MAIL_USER:+--mail-user=$MAIL_USER})
-    j1=$(sbatch --parsable "${MAIL[@]}" --mail-type=FAIL -J ldm_eval_gen -p iaifi_gpu --gres=gpu:1 -c 2 --mem=2G -t "${GPU_TIME:-00:42:00}" \
+    j1=$(sbatch --parsable "${MAIL[@]}" --mail-type=FAIL -J ldm_eval_gen -p iaifi_gpu --gres=gpu:1 -c 1 --mem=2G -t "${GPU_TIME:-00:42:00}" \
         --chdir="$LDM_DIR" -o "$LDM_DIR/logs/slurm-%x-%j.out" --export=ALL,STAGE=gen "$LDM_DIR/submit_eval.sh")
     j2=$(sbatch --parsable "${MAIL[@]}" --mail-type=END,FAIL -J ldm_eval_closure -p sapphire -c 18 --mem=3G -t 00:32:00 \
         --dependency=afterok:"$j1" --kill-on-invalid-dep=yes \

@@ -114,6 +114,6 @@ Measured peak memory (PSS of the whole process tree):
 
 ## Re-measuring
 
-After a run, `seff <jobid>` gives the real CPU efficiency and peak memory. To size a new method, run it on a reduced grid under `slurm/memwatch.sh python run.py ... --K 2`. The script prints the peak PSS summed over the process tree.
+After a run, `seff <jobid>` gives the real CPU efficiency and peak memory. To size a new method, run it on a reduced grid under `slurm/memwatch.sh python run.py ... --K 2`. The script prints the peak PSS summed over the process tree. Request `-c` from that efficiency, not with a spare core: the single-process GPU scripts (`cnn/submit_train.sh`, `ldm/submit_{train,sample,eval}.sh`) keep one core busy and request `-c 1`. At `-c 2`, jobs 63312878, 63475903, 63825910 and 63825937 ran at 45–49 % and drew a FASRC low-utilization email (2026-12-02).
 
 The engine starts the largest-N grid points first when `--jobs > 1`, so the slowest tasks don't form a tail. Seeds are per task, so the results don't depend on task order.

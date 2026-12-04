@@ -1,0 +1,155 @@
+name: scan_window
+seed: 21
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 100
+  - 300
+  - 1000
+  theta_true:
+  - 0
+  - 10
+  - 25
+  same_samples: true
+  K: 2
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  emd_sliced_w15:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -15
+    - 15
+    - 1
+    refine: parabolic
+  emd_sliced_max_w15:
+    type: emd_sliced
+    n_proj: 32
+    reduce: max
+    scan:
+    - -15
+    - 15
+    - 1
+    refine: parabolic
+  mmd_energy_w15:
+    type: mmd
+    kernel: energy
+    scan:
+    - -15
+    - 15
+    - 1
+    refine: parabolic
+    max_N: 10000
+  mmd_gaussian50_w15:
+    type: mmd
+    kernel: gaussian
+    blur: 50
+    scan:
+    - -15
+    - 15
+    - 1
+    refine: parabolic
+    max_N: 10000
+  mmd_laplacian50_w15:
+    type: mmd
+    kernel: laplacian
+    blur: 50
+    scan:
+    - -15
+    - 15
+    - 1
+    refine: parabolic
+    max_N: 10000
+  emd_sliced_full:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+  emd_sliced_max_full:
+    type: emd_sliced
+    n_proj: 32
+    reduce: max
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+  mmd_energy_full:
+    type: mmd
+    kernel: energy
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 10000
+  mmd_gaussian50_full:
+    type: mmd
+    kernel: gaussian
+    blur: 50
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 10000
+  mmd_laplacian50_full:
+    type: mmd
+    kernel: laplacian
+    blur: 50
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 10000
+  emd_exact_full:
+    type: emd_exact
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 1000
+  emd_sinkhorn_full:
+    type: emd_sinkhorn
+    p: 1
+    blur: 1.0
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 10000

@@ -1,0 +1,32 @@
+[18:37:39] Started 2026-11-30T18:37:39 on holygpu7c26203.rc.fas.harvard.edu | slurm job 65086304 | python 3.8.12, numpy 1.24.4 | run.py configs/scan_window.yaml --K 2 --jobs 1 --tag timing --no-plot
+[18:37:39] Loading events (default dataset) ...
+[18:37:53] 8,999,997 events | 27 grid points x K=2 | methods: centroid_cont, centroid_disc, emd_sliced_w15, emd_sliced_max_w15, mmd_energy_w15, mmd_gaussian50_w15, mmd_laplacian50_w15, emd_sliced_full, emd_sliced_max_full, mmd_energy_full, mmd_gaussian50_full, mmd_laplacian50_full, emd_exact_full, emd_sinkhorn_full | jobs=1
+[18:38:02] (1/27) dx=150 N=100 th=0: N=100 R=100 K=2 (9.2s)
+[18:38:02] (2/27) dx=150 N=100 th=10: N=100 R=100 K=2 (0.3s)
+[18:38:02] (3/27) dx=150 N=100 th=25: N=100 R=100 K=2 (0.3s)
+[18:38:04] (4/27) dx=150 N=300 th=0: N=300 R=300 K=2 (1.6s)
+[18:38:06] (5/27) dx=150 N=300 th=10: N=300 R=300 K=2 (1.5s)
+[18:38:07] (6/27) dx=150 N=300 th=25: N=300 R=300 K=2 (1.5s)
+[18:38:24] (7/27) dx=150 N=1000 th=0: N=1000 R=1000 K=2 (16.7s)
+[18:38:41] (8/27) dx=150 N=1000 th=10: N=1000 R=1000 K=2 (16.7s)
+[18:38:57] (9/27) dx=150 N=1000 th=25: N=1000 R=1000 K=2 (16.5s)
+[18:38:58] (10/27) dx=50 N=100 th=0: N=100 R=100 K=2 (0.5s)
+[18:38:58] (11/27) dx=50 N=100 th=10: N=100 R=100 K=2 (0.3s)
+[18:38:58] (12/27) dx=50 N=100 th=25: N=100 R=100 K=2 (0.3s)
+[18:39:00] (13/27) dx=50 N=300 th=0: N=300 R=300 K=2 (1.5s)
+[18:39:01] (14/27) dx=50 N=300 th=10: N=300 R=300 K=2 (1.5s)
+[18:39:03] (15/27) dx=50 N=300 th=25: N=300 R=300 K=2 (1.5s)
+[18:39:19] (16/27) dx=50 N=1000 th=0: N=1000 R=1000 K=2 (16.4s)
+[18:39:36] (17/27) dx=50 N=1000 th=10: N=1000 R=1000 K=2 (16.4s)
+[18:39:52] (18/27) dx=50 N=1000 th=25: N=1000 R=1000 K=2 (16.4s)
+[18:39:53] (19/27) dx=5 N=100 th=0: N=100 R=100 K=2 (0.5s)
+[18:39:53] (20/27) dx=5 N=100 th=10: N=100 R=100 K=2 (0.3s)
+[18:39:53] (21/27) dx=5 N=100 th=25: N=100 R=100 K=2 (0.3s)
+[18:39:55] (22/27) dx=5 N=300 th=0: N=300 R=300 K=2 (1.5s)
+[18:39:56] (23/27) dx=5 N=300 th=10: N=300 R=300 K=2 (1.5s)
+[18:39:58] (24/27) dx=5 N=300 th=25: N=300 R=300 K=2 (1.5s)
+[18:40:14] (25/27) dx=5 N=1000 th=0: N=1000 R=1000 K=2 (16.5s)
+[18:40:31] (26/27) dx=5 N=1000 th=10: N=1000 R=1000 K=2 (16.4s)
+[18:40:47] (27/27) dx=5 N=1000 th=25: N=1000 R=1000 K=2 (16.4s)
+[18:40:47] Finished 2026-11-30T18:40:47, 174.5s -> /n/home11/zimani/emd_paper/results/studies/scan_window_timing/logs/trials.csv
+Run directory: /n/home11/zimani/emd_paper/results/studies/scan_window_timing

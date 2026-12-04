@@ -1,0 +1,41 @@
+name: scan_window
+seed: 21
+sweep:
+  pitch_mm:
+  - 150.0
+  N:
+  - 1000
+  theta_true:
+  - 0
+  - 10
+  - 25
+  same_samples: true
+  K: 2
+methods:
+  emd_sinkhorn_full:
+    type: emd_sinkhorn
+    p: 1
+    blur: 1.0
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    max_N: 10000
+plots:
+- figure: scan_window
+  name: scan_window_p150
+  pitch: 150
+- figure: scan_window
+  name: scan_window_p50
+  pitch: 50
+- figure: scan_window
+  name: scan_window_p5
+  pitch: 5
+- figure: scan_window
+  name: scan_window_p50_disc
+  pitch: 50
+  ref: centroid_disc

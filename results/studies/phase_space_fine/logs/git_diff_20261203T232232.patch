@@ -1,0 +1,596 @@
+diff --git a/.claude/agents/slurm-planner.md b/.claude/agents/slurm-planner.md
+index 8d40143..9a443d6 100644
+--- a/.claude/agents/slurm-planner.md
++++ b/.claude/agents/slurm-planner.md
+@@ -7,11 +7,12 @@ You write Slurm submit scripts for the emd_paper repo on Harvard FASRC. The call
+ 
+ ## Before writing
+ 1. Read `slurm/README.md` (the cost model and measured runs) and the existing script closest to the job: `slurm/emd_crlb.sh` for a CPU study, `slurm/reproduce_gpu.sh` for a GPU study, `ldm/submit_eval.sh` for a chained GPU→CPU pipeline. Copy their conventions, listed below.
+-2. **Find measured usage for a similar past job.** Run `sacct -u zimani -S <date> --name=<job> --format=JobID,JobName,State,Elapsed,Timelimit,MaxRSS,ReqMem,AllocCPUS -X`. Also check `seff <id>` and the per-task seconds in `results/studies/<name>/logs/run.log`. If nothing similar exists, estimate from the per-estimate costs in `slurm/README.md` × the config's task grid. Show the arithmetic, and say that the estimate is a model, not a measurement.
++2. **Find measured usage for a similar past job.** Run `sacct -u zimani -S <date> --name=<job> --format=JobID,JobName,State,Elapsed,Timelimit,MaxRSS,ReqMem,AllocCPUS,TotalCPU` (without `-X`: the allocation line shows TotalCPU 0; the `.batch` line has the real value). Also check `seff <id>` (its "CPU Efficiency" line) and the per-task seconds in `results/studies/<name>/logs/run.log`. If nothing similar exists, estimate from the per-estimate costs in `slurm/README.md` × the config's task grid. Show the arithmetic, and say that the estimate is a model, not a measurement.
+ 3. If the job writes many or large files, check `df -h ~`. Home is tight, so put big outputs where `.gitignore` already covers them.
+ 
+ ## Sizing rules
+ - Request **`-t` and `--mem` at 1.2–1.3× the measured (or modelled) value**, not stacked worst cases. Past requests ran about 2× too high.
++- **Request `-c` = cores actually busy** (`TotalCPU / Elapsed`, rounded up), never a spare "for I/O or driver threads". A GPU job driven by one Python process (CNN training, LDM training/sampling/evaluation: data are made on the GPU or batched with `num_workers=0`) gets **`-c 1`**. Add cores only for real worker processes (`--jobs N`, DataLoader workers, a pool): one per busy worker, plus one only if the parent process is also measured busy. Four such jobs at `-c 2` used 0.91–0.99 cores and drew a FASRC low-utilization email (2026-12-02); FASRC's target is ≥ 90 %. State the measured CPU efficiency in the header next to time and memory.
+ - Partitions: for CPU, `-p sapphire,shared` when the job fits a `shared` node (≤ 48 cores, ≤ ~170 GB); otherwise `sapphire`. `iaifi_gpu` for GPUs. Anything over about 45 minutes of compute gets a submit script; interactive `test`/`gpu_test` jobs are only for timings and short checks. Use at most **2–3 GPUs** at a time across everything running.
+ - `run.py` pins BLAS to 1 thread per worker. Set `--jobs` from `$SLURM_CPUS_PER_TASK`. More workers than the longest single task can use don't shorten the wall time, so check the task-order tail as `emd_crlb.sh` does.
+ - Chain dependent steps with `--dependency=afterok:<id>` from a small `bash` wrapper, as `ldm/submit_eval.sh` does. Never use one long job that idles a GPU during CPU work.
+diff --git a/README.md b/README.md
+index 3ed09be..b7355da 100644
+--- a/README.md
++++ b/README.md
+@@ -54,6 +54,7 @@ python run.py configs/smoke.yaml --jobs 4      # ~30 s, every method, sanity che
+ python run.py configs/scaling.yaml --jobs 16   # a full study -> results/studies/scaling/
+ python plot.py scaling                         # re-plot the latest scaling run
+ python plot.py legacy:capacity_exposure        # plot Max's original tables with the same code
++python plot.py paper_main --format png,pdf      # also write vector PDFs (e.g. for the paper)
+ ```
+ 
+ `run.py` overrides: `--K`, `--pitch 50,5`, `--N 1000,5000`, `--n-total ...`, `--methods a,b`,
+@@ -167,6 +168,7 @@ EMD notes (code: [dirreco/methods/emd.py](dirreco/methods/emd.py)):
+   - With `ref_mult: 20`, the searches into the 200k-event template dominate, so the gain is only 1.3–1.4× (6.2 → 4.8 s).
+   - **The reference sort is also shared across the coarse scan and the zoom stages of one estimate (2026-11-26).** The large-template path sorts the 32 × 20N projections of the template once per estimate instead of once per stage (up to 5). The losses are bit-identical (`selftest_emd` check 1). At N = 10k this takes `emd_sliced_t20` from 4.8 to 4.3 s per estimate (one core, interactive job 63819397, 2026-11-26; `results/selftest_emd.log`). The searches into the template, not its sort, dominate.
+   - Changing `n_proj` changes the estimator slightly, so results with 36 directions are not identical to earlier runs with 32.
++- **`emd_sliced` on the GPU (2026-12-03).** With the default `device: null`, the split-half (equal-size) loss runs in numpy on the CPU; only `ref_mult` > 1 uses torch (GPU if present). Setting `device: cuda` (or `cpu`) sends the split-half loss through the same torch path with c = 1. It's the same loss (`selftest_emd` checks 0 and 1, < 10⁻⁹ mm), so existing studies are unchanged. It's for large N: one estimate takes 0.029 / 0.215 / 1.16 s at N = 10k / 100k / 500k on an A100 MIG 3g.20gb slice, against 0.56 / 6.3 s in numpy on one core (2026-12-03, interactive job 65960266; selftest passes on cuda, max diff 1.8e-15 mm). Below N ≈ 1k the numpy path is as fast (0.01–0.04 s).
+ - **Readout.** By default, EMD methods act on the true, continuous displacement clouds; the pitch enters only through the usable cut. So they correspond to `centroid_cont` and the continuous CRLB, not to `centroid_disc`. Rotating cell-centre points doesn't work: they sit on the lattice, so the loss has a spurious minimum at φ = 0 (θ̂ = 0.04° for a 10° injection in a test).
+ - **`discrete: true`** (`emd_sliced`, `emd_exact`) is the detector-level version. The measurement is never rotated: it is the histogram of its cell hops on the lattice ℤ²·Δx, which is what `centroid_disc` sees. For each hypothesis φ, the template is forward-modelled from the reference's *true* displacements: rotate them by −φ, then deposit each one cloud-in-cell on the hop lattice. That is the exact expected hop distribution for a vertex phase uniform within its cell, as in `dirreco/fisher.py`. It is smooth in φ, so there is no lattice artefact. W1 is computed between the two lattice histograms, with ground cost equal to the distance between hops. The method assumes the template comes from MC with truth, as a real analysis template would. Checked against a Monte Carlo over vertex phases, and it recovers 10° injections (`python -m dirreco.selftest_emd`).
+ - Timing on an A100 MIG 3g.20gb slice, per scan angle (Sinkhorn at `scaling` 0.7; 0.9 needs about 3.4× more iterations):
+@@ -228,6 +230,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
+ | `paper_main_fnd` | — (new; `paper_main`'s grid with FND and both centroids only, rerun after the tie-aware argmin (issue 6); supersedes `paper_main`'s `fnd_parab` rows) | capacity_cont |
+ | `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`. Done 2026-11-28: N = 300 in job 64386735 (timed out), N = 3000 resumed in job 64537940; result in issue 9) | angle, methods, methods_cont |
+ | `scan_window` | — (new; Max's review 2026-11-29: does `emd_compare`'s low-N edge over the centroid come from its truth-centred ±15° window? `emd_sliced`, `emd_sliced_max` and the three `mmd` kernels, each as `_w15` (emd_compare's `scan: [-15, 15, 1]`) and `_full` (paper_main's full-circle zoom) on the same samples, plus both centroids, and `emd_exact_full` (N ≤ 1k) and `emd_sinkhorn_full` for solver equivalence (issue 11); window fixed while θ_true = 0, 10, 25°; pitch 150/50/5 mm, N = 100/300/1000, K = 200, same samples; GPU (geomloss). The ±15°-clipped centroid comparator is computed post hoc by `@figure scan_window`. Done 2026-12-01: job 65105639 timed out at 20 of 27 grid points, job 65171119 resumed the 7 N = 1k points; result in issues 11 and 12) | scan_window_p150, scan_window_p50, scan_window_p5, scan_window_p50_disc, solver, solver_paper_main |
++| `phase_space_fine` | — (new 2026-12-03; K = 200 successor of `phase_space` for the paper's 3D phase-space figure: 12 pitches 0.5–150 mm × 15 N 100–500k, θ_true = 0; centroid ×2 and unbinned `emd_sliced` (paper_main settings, `device: cuda`) at all N, `fnd_parab` to N = 100k; `sbatch slurm/phase_space_fine.sh`; K = 2 timing on interactive job 65960266, not yet run at K = 200) | phase3d, phase3d_emd_overlay, phase3d_cont_emd, phase3d_emd, phase3d_fnd |
+ | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
+ | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
+ | — | `compute_crlb_and_parabolic_v1_0` | its Θ0 (the centroid's asymptotic error, not a bound) is the `theta0` column of every run; the Fisher bound is separate, `results/crlb/crlb.csv` (issue 3) |
+diff --git a/cnn/submit_train.sh b/cnn/submit_train.sh
+index fe3d72c..71ec425 100644
+--- a/cnn/submit_train.sh
++++ b/cnn/submit_train.sh
+@@ -21,13 +21,14 @@
+ # Times on a full A100 (iaifi_gpu) should be <= these; up to ~2.5x faster for the 81x81 images.
+ #   Host RAM: 2.4 GB peak (9M-event pool 0.8 GB + per-pitch split + CUDA context) -> --mem=6G.
+ #   CPU: one core 100% busy (the Python thread launching kernels; data are made on the GPU),
+-#        so more cores do not help; -c 2 leaves one for I/O and driver threads.
++#        so more cores do not help -> -c 1. Job 63825937 (-c 2, 5.1 h) used 0.99 cores (FASRC
++#        utilization email, 2026-12-02); the spare core sat idle.
+ #   Disk: best.pt + last.pt, ~300 MB each (weights + AdamW state).
+ # After a job, `seff <jobid>` shows what it actually used.
+ #SBATCH -J cnn_train
+ #SBATCH -p iaifi_gpu
+ #SBATCH --gres=gpu:1
+-#SBATCH -c 2
++#SBATCH -c 1
+ #SBATCH --mem=6G
+ #SBATCH -t 0-01:00
+ #SBATCH -o cnn/logs/%x_%j.out
+diff --git a/configs/paper_main.yaml b/configs/paper_main.yaml
+index ffcd16b..0371732 100644
+--- a/configs/paper_main.yaml
++++ b/configs/paper_main.yaml
+@@ -37,10 +37,11 @@ methods:
+   emd_sliced_disc:     {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50}
+   emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
+ plots:
+-  - {figure: crlb, name: crlb_th0, theta: 0}
+-  - {figure: crlb, name: crlb_th30, theta: 30}
+-  - {figure: capacity, name: capacity_cont, methods: [fnd_parab, emd_sliced, emd_sliced_t20, emd_exact], ref: centroid_cont}
+-  - {figure: capacity, name: capacity_disc, methods: [fnd_parab, emd_sliced_disc, emd_sliced_disc_t20], ref: centroid_disc}
++  # FND from paper_main_fnd in every figure (this run's fnd_parab rows predate the tie fix, README issue 6)
++  - {figure: crlb, name: crlb_th0, theta: 0, sources: {fnd_parab: paper_main_fnd}}
++  - {figure: crlb, name: crlb_th30, theta: 30, sources: {fnd_parab: paper_main_fnd}}
++  - {figure: capacity, name: capacity_cont, methods: [fnd_parab, emd_sliced, emd_sliced_t20, emd_exact], ref: centroid_cont, sources: {fnd_parab: paper_main_fnd}}
++  - {figure: capacity, name: capacity_disc, methods: [fnd_parab, emd_sliced_disc, emd_sliced_disc_t20], ref: centroid_disc, sources: {fnd_parab: paper_main_fnd}}
+   # headline pitch figures; FND from paper_main_fnd (rerun after the tie fix, README issue 6)
+   - {figure: pitch, name: pitch_eta, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
+   - {figure: pitch, name: pitch_ratio, per: ratio, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
+diff --git a/dirreco/methods/emd.py b/dirreco/methods/emd.py
+index cc8bf5f..53ba0ed 100644
+--- a/dirreco/methods/emd.py
++++ b/dirreco/methods/emd.py
+@@ -324,7 +324,10 @@ class EMDSliced(PointCloudScan):
+     reduce: mean = sliced W1 (as `sw`); max = max-sliced W1 (worst direction).
+     Each distinct measurement direction is sorted once per scan (see _meas_directions). With
+     n_proj dividing 180 (36, 45, 60, 90, 180) and whole-degree scan angles there are at most 180
+-    sorts per loss call, however many angles and slices; n_proj = 32 gets less reuse."""
++    sorts per loss call, however many angles and slices; n_proj = 32 gets less reuse.
++    device: None (default) runs equal sizes in numpy on the CPU and ref_mult > 1 in torch (GPU if
++    available). Setting it ("cuda" or "cpu") also sends equal sizes through the torch path, as
++    c = 1: the same loss (selftest_emd checks 0 and 1, < 1e-9 mm), for large N on a GPU."""
+ 
+     def __init__(self, n_proj=32, reduce="mean", discrete=False, device=None, **kw):
+         super().__init__(**kw)
+@@ -344,7 +347,7 @@ class EMDSliced(PointCloudScan):
+             lat = HopLattice(meas, ref, geom)
+             return _lattice_sliced_w1(lat, lat.templates(-self.phis), self.n_proj, self.reduce)
+         x, y, xr, yr = self.clouds(meas, ref, geom)
+-        if len(x) != len(xr):
++        if len(x) != len(xr) or self.device is not None:
+             return self._loss_large_ref(x, y, xr, yr, ref)
+         a_deg, base, inv, flip = _meas_directions(self.n_proj, self.phis)
+         a = np.radians(a_deg)
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index 446a62b..bedf41b 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -19,6 +19,7 @@ matplotlib.use("Agg")
+ import matplotlib.pyplot as plt  # noqa: E402
+ import matplotlib.ticker  # noqa: E402,F401
+ from matplotlib.lines import Line2D  # noqa: E402
++from matplotlib.patches import Patch  # noqa: E402
+ 
+ from .data import wrap  # noqa: E402
+ 
+@@ -50,6 +51,50 @@ def plabel(p):
+     return rf"$\Delta x = {p:g}$ mm"
+ 
+ 
++# Display names for figure text; config keys stay the identifiers in every CSV. Unknown keys
++# are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
++METHOD_LABELS = {
++    "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
++    "fnd_parab": "FND", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
++    "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
++    "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
++    "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
++    "emd_sliced_disc_t20": r"sliced $W_1$ (cell, 20$N$ template)",
++    "emd_exact": r"exact $W_1$ (continuous, split-half)",
++    "emd_exact_disc": r"exact $W_1$ (cell, split-half)",
++    "emd_exact_disc_t20": r"exact $W_1$ (cell, 20$N$ template)",
++    "emd_paired": "index-paired proxy",
++    "cnn_cont": "CNN (continuous)", "cnn_disc": "CNN (cell)",
++}
++# scan_window estimators, keyed by the name without the _w15 / _full search suffix
++SCAN_LABELS = {"emd_sliced": r"sliced $W_1$", "emd_sliced_max": r"max-sliced $W_1$",
++               "mmd_energy": "MMD, energy kernel", "mmd_gaussian50": "MMD, Gaussian 50 mm",
++               "mmd_laplacian50": "MMD, Laplacian 50 mm", "emd_exact": r"exact $W_1$",
++               "emd_sinkhorn": r"Sinkhorn $W_1$"}
++
++
++def mlabel(m, short=False):
++    """Display name of method key m; short=True drops the parenthesised qualifiers."""
++    if m in METHOD_LABELS:
++        lab = METHOD_LABELS[m]
++    else:
++        base = m[:-5] if m.endswith("_full") else m[:-4] if m.endswith("_w15") else None
++        lab = SCAN_LABELS.get(base, m) + (r" ($\pm15^\circ$ window)" if m.endswith("_w15") else "") \
++            if base else m
++    return lab.split(" (")[0] if short else lab
++
++
++def _summary_with(run, s, sources):
++    """run.summary s with method m's rows taken from study sources[m] (e.g. fnd_parab from
++    paper_main_fnd, rerun after the tie fix)."""
++    import pandas as pd
++    from . import results
++    for m, study in (sources or {}).items():
++        o = results.load_run(study).summary
++        s = pd.concat([s[s.method != m], o[o.method == m]], ignore_index=True)
++    return s
++
++
+ def _methods(s, methods, exclude=()):
+     if methods:
+         return [m for m in methods if m in set(s["method"])]
+@@ -93,12 +138,13 @@ def _pitch_legend(ax, pitches, extra=(), **kw):
+ 
+ # ----------------------------------------------------------------------------- figures
+ @figure("capacity")
+-def capacity(run, methods=None, ref="centroid_disc", x="N"):
++def capacity(run, methods=None, ref="centroid_disc", x="N", sources=None):
+     """sigma_theta vs N_usable (x='N') or vs total exposure (x='n_total'); one panel per
+     method, reference method dotted, dashed: the per-pitch CRLB of the method's readout
+     (_crlb_bound; theta0 where the pitch has no CRLB, the legacy constant for legacy tables).
+-    Only the first theta_true is shown."""
+-    s = run.summary
++    Only the first theta_true is shown. sources: {method: study} takes that method's rows from
++    another run (_summary_with)."""
++    s = _summary_with(run, run.summary, sources)
+     if (s["sweep_var"] == x).any():
+         s = s[s["sweep_var"] == x]
+     s = s[s["theta_true"] == s["theta_true"].iloc[0]]
+@@ -131,14 +177,14 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
+             xs = np.logspace(np.log10(s[x].min()), np.log10(s[x].max()), 50)
+             ax.plot(xs, LEGACY_THETA0 / np.sqrt(xs), "k--", lw=1.2)
+         ax.axhline(1.0, color="gray", ls=":", lw=1.2)
+-        ax.set(xscale="log", yscale="log", title=m,
++        ax.set(xscale="log", yscale="log", title=mlabel(m),
+                xlabel=r"usable events $N$" if x == "N" else r"total events $n_{\rm total} = N/\epsilon$")
+     for row in axes:
+         row[0].set_ylabel(r"$\sigma_\theta$ [deg]")
+     bound = (" / ".join(sorted(bound_labels)) + r" $/\sqrt{N}$ (per pitch, method's readout)" if engine_run
+              else rf"$\Theta_0 = {LEGACY_THETA0}$ (legacy constant)")
+     extra = [Line2D([], [], color="k", marker="o", lw=1.8, label="method"),
+-             Line2D([], [], color="k", marker="s", ls=":", ms=3.5, lw=1.2, label=f"{ref} (ref)"),
++             Line2D([], [], color="k", marker="s", ls=":", ms=3.5, lw=1.2, label=f"{mlabel(ref)} (ref)"),
+              Line2D([], [], color="k", ls="--", lw=1, label=bound)]
+     _pitch_legend(axes.flat[len(ms) - 1], _pitches(s), extra, loc="upper right")
+     fig.tight_layout()
+@@ -146,8 +192,8 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
+ 
+ 
+ @figure("exposure")
+-def exposure(run, methods=None, ref="centroid_disc"):
+-    return capacity(run, methods=methods, ref=ref, x="n_total")
++def exposure(run, methods=None, ref="centroid_disc", sources=None):
++    return capacity(run, methods=methods, ref=ref, x="n_total", sources=sources)
+ 
+ 
+ # ----------------------------------------------------------------------------- method comparison
+@@ -262,7 +308,7 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+             c = FAMILY_COLORS.get(fam, "#52514e")
+             st = READOUT_STYLE[readout]
+             kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
+-                      mfc=st["mfc"] or c, mew=1.6, label=f"{m}  ({readout})")
++                      mfc=st["mfc"] or c, mew=1.6, label=mlabel(m))
+             sq = np.sqrt(d["N"])
+             row[0].plot(d["N"], d["sigma"], **kw)
+             lo, hi = ratio_range
+@@ -289,15 +335,15 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+             row[1].set_ylim(a - 0.08 * (b - a), b + 0.08 * (b - a))
+         for m, t_lo, t_hi, r_lo, r_hi in off_scale:
+             for ax, txt in ((row[1], f"{t_lo:.0f}-{t_hi:.0f}"), (row[2], f"{r_lo:.2f}-{r_hi:.2f}")):
+-                ax.text(0.02, 0.03, f"off scale: {m} {txt}", transform=ax.transAxes,
++                ax.text(0.02, 0.03, f"off scale: {mlabel(m)} {txt}", transform=ax.transAxes,
+                         fontsize=8.5, color="#52514e")
+         K = int(stats["K"].min()) if not stats.empty else 0
+         row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]",
+                    title=f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
+         row[1].set(xscale="log", ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
+                    title=r"$\Theta$: lower = fewer events needed")
+-        row[2].set(xscale="log", ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of " + ref,
+-                   title=f"ratio to {ref} (95% CI)")
++        row[2].set(xscale="log", ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of " + mlabel(ref),
++                   title=f"ratio to {mlabel(ref)} (95% CI)")
+         for ax in row:
+             ax.set_xlabel(r"usable events $N$")
+         row[0].legend(fontsize=8.5, loc="upper right")
+@@ -347,14 +393,14 @@ def angle(run, methods=None, n_boot=1000):
+             c = FAMILY_COLORS.get(fam, "#52514e")
+             sty = READOUT_STYLE[ro]
+             kw = dict(color=c, ls=sty["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
+-                      mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=f"{m}  ({ro})")
++                      mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
+             row[0].errorbar(d["theta"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
+                             (d["sigma_hi"] - d["sigma"]) * sq], **kw)
+             if fam != "centroid":
+                 row[1].errorbar(d["theta"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
+-                                **{**kw, "label": f"{m} / {d['ref'].iloc[0]}"})
++                                **kw)
+                 row[2].errorbar(d["theta"], d["bias"], yerr=1.96 * d["bias_se"],
+-                                **{**kw, "label": f"{m} − {d['ref'].iloc[0]}"})
++                                **kw)
+         if crlb is not None:
+             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
+             if not cb.empty:
+@@ -409,7 +455,7 @@ def scaling(run, methods=None, ref="centroid_disc"):
+     a2.set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg$\sqrt{\rm events}$]",
+            title=r"(b) normalised resolution (lines: CRLB)" if _has(s, "theta0")
+            else r"(b) normalised resolution (line: $\Theta_0$)")
+-    extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=m)
++    extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=mlabel(m))
+              for m in ms]
+     h = [Line2D([], [], color=pcolor(p), lw=2, label=plabel(p)) for p in _pitches(s)] + extra
+     fig.tight_layout(rect=(0, 0.1, 1, 1))
+@@ -423,15 +469,16 @@ CRLB_KIND_MARKERS = {"centroid": "s", "emd_sliced": "o", "emd_exact": "D", "emd_
+ 
+ 
+ @figure("crlb")
+-def crlb(run, methods=None, theta=None):
++def crlb(run, methods=None, theta=None, sources=None):
+     """Theta = sigma*sqrt(N) vs N against the Cramer-Rao bound, like for like. One row per pitch;
+     left: continuous readout (true r_xy), right: discrete (cell hops). Horizontal line: the CRLB
+     of that readout (results/crlb/crlb.csv, python -m dirreco.fisher); right axis: efficiency
+     eta = (CRLB/Theta)^2. Colour = estimator, solid/filled = split-half template, dashed/hollow =
+-    large template (ref_mult > 1). Values below the bound at small N point to bias, not skill."""
++    large template (ref_mult > 1). Values below the bound at small N point to bias, not skill.
++    sources: {method: study} takes that method's rows from another run (_summary_with)."""
+     import pandas as pd
+     from .data import REPO
+-    s = run.summary
++    s = _summary_with(run, run.summary, sources)
+     th = s["theta_true"].iloc[0] if theta is None else float(theta)
+     s = s[np.isclose(s["theta_true"], th)]
+     ms = _methods(s, methods)
+@@ -475,7 +522,7 @@ def crlb(run, methods=None, theta=None):
+     for ax in axes[-1]:
+         ax.set_xlabel(r"usable events $N$")
+     h = [Line2D([], [], color=CRLB_KIND_COLORS.get(kind(m), "#7f7f7f"), marker=CRLB_KIND_MARKERS.get(kind(m), "v"),
+-                ls="--" if mult(m) > 1 else "-", mfc="white" if mult(m) > 1 else None, label=m) for m in ms]
++                ls="--" if mult(m) > 1 else "-", mfc="white" if mult(m) > 1 else None, label=mlabel(m)) for m in ms]
+     h.append(Line2D([], [], color="#52514e", lw=1.4, label="CRLB (readout of the column)"))
+     fig.suptitle(rf"Efficiency vs the Cramer-Rao bound, $\theta_{{\rm true}} = {th:g}^\circ$", y=1.0)
+     fig.tight_layout(rect=(0, 0.06, 1, 0.99))
+@@ -583,7 +630,7 @@ def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
+                 c = PITCH_KIND_COLORS.get(k, "#7f7f7f")
+                 ax.errorbar(d["pitch_mm"], y, yerr=[y - lo, hi - y], color=c, marker=PITCH_KIND_MARKERS.get(k, "v"),
+                             ms=5, lw=1.7, capsize=2, ls="--" if big else "-", mfc="white" if big else c, mew=1.4,
+-                            label=m)
++                            label=mlabel(m))
+             ax.set(xscale="log", yscale="log")
+             for axis in (ax.xaxis, ax.yaxis):  # plain numbers, not 1.7x10^0
+                 axis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+@@ -606,7 +653,7 @@ def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
+                     h.append(hh)
+                     lab.append(ll)
+         if per == "ratio":
+-            bl = "centroid_cont" if ro == "continuous" else "centroid_disc"
++            bl = mlabel("centroid_cont" if ro == "continuous" else "centroid_disc")
+         else:
+             bl = ("CRLB / $\\sqrt{\\epsilon}$" if per == "exposure" else "CRLB") + \
+                  (" (cell-hop $\\geq$ 50 mm, continuous below)" if ro == "discrete" else " (continuous)")
+@@ -692,7 +739,7 @@ def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0)
+     rows = [("sigma", r"$\sigma_\theta$ [deg]"), ("bias", r"bias [deg]"),
+             ("rmse", r"RMSE about $\theta_{\rm true}$ [deg]"),
+             ("hit", rf"fraction $|\hat\theta| \geq {window:g}^\circ$"),
+-            ("outlier", rf"outliers: $|{{\rm res}}| > 3\sigma$({ref})")]
++            ("outlier", rf"outliers: $|{{\rm res}}| > 3\sigma$(centroid)")]
+     fig, axes = plt.subplots(len(rows), len(ths), figsize=(4.6 * len(ths), 3.0 * len(rows)),
+                              sharex=True, sharey="row", squeeze=False)
+     lines = [(m, *_scan_base(m)) for m in ms] + [(ref, "centroid", "full"), (f"{ref}_clip", "centroid", "window")]
+@@ -721,11 +768,11 @@ def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0)
+                 ax.set_ylabel(ylab)
+             if i == len(rows) - 1:
+                 ax.set_xlabel(r"usable events $N$")
+-    h = [Line2D([], [], color=SCAN_COLORS.get(b, "#7f7f7f"), marker=SCAN_MARKERS.get(b, "o"), lw=2, label=b)
++    h = [Line2D([], [], color=SCAN_COLORS.get(b, "#7f7f7f"), marker=SCAN_MARKERS.get(b, "o"), lw=2, label=SCAN_LABELS.get(b, b))
+          for b in dict.fromkeys(_scan_base(m)[0] for m in ms)]
+-    h += [Line2D([], [], color="#1f1f1f", marker="s", lw=2, label=ref),
++    h += [Line2D([], [], color="#1f1f1f", marker="s", lw=2, label=mlabel(ref)),
+           Line2D([], [], color="#1f1f1f", marker="s", mfc="white", ls="--", lw=1.6,
+-                 label=rf"{ref} clipped to $\pm{window:g}^\circ$"),
++                 label=mlabel(ref) + rf" clipped to $\pm{window:g}^\circ$"),
+           Line2D([], [], color="#52514e", lw=2, label="full-circle search (5° + 1° zoom)"),
+           Line2D([], [], color="#52514e", lw=1.6, ls="--", label=rf"$\pm{window:g}^\circ$ window search")]
+     K = int(s["K"].min())
+@@ -774,7 +821,7 @@ def solver(run, pairs=(("emd_exact_full", "emd_sliced_full"), ("emd_sinkhorn_ful
+         ax.axhline(1.0, color="#52514e", lw=1.2)
+         ax.set_xscale("log")
+         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+-        ax.set(xlabel=r"usable events $N$", title=f"{a} / {b}")
++        ax.set(xlabel=r"usable events $N$", title=f"{mlabel(a, short=True)} / {mlabel(b, short=True)}")
+         ax.legend(fontsize=8.5)
+     axes[0, 0].set_ylabel(r"$\sigma_\theta$ ratio, paired (95% CI)")
+     th = ", ".join(f"{x:g}" for x in sorted(src.trials["theta_true"].unique()))
+@@ -797,7 +844,7 @@ def smearing(run, methods=None):
+             sub = s[(s.pitch_mm == p) & (s.method == m)].sort_values(xcol)
+             mk, ls = STYLES[i % len(STYLES)]
+             ax.errorbar(sub[xcol], sub["sigma"], yerr=sub["sigma_err"], marker=mk, ls=ls,
+-                        color=f"C{i}", ms=5, lw=1.8, capsize=2, label=m)
++                        color=f"C{i}", ms=5, lw=1.8, capsize=2, label=mlabel(m))
+         ax.axhline(1.0, color="gray", ls=":", lw=1.2)
+         ax.set(title=plabel(p), xlabel=r"position smearing $\sigma_{\rm smear}$ [mm]")
+     axes[0][0].set_ylabel(r"$\sigma_\theta$ [deg]")
+@@ -807,18 +854,32 @@ def smearing(run, methods=None):
+ 
+ 
+ @figure("phase3d")
+-def phase3d(run, method="centroid_disc"):
+-    """3D surface log sigma_theta(dx, N) for one method."""
++def phase3d(run, method="centroid_disc", overlay=None):
++    """3D surface log sigma_theta(dx, N) for one method. `overlay` draws a second method on the
++    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open."""
+     s = run.summary
+-    s = s[(s.method == method) & (s["theta_true"] == s["theta_true"].iloc[0])]
+-    pv = s.pivot_table(index="N", columns="pitch_mm", values="sigma").dropna(how="all").dropna(axis=1, how="all")
++    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
++
++    def grid(m):
++        return s[s.method == m].pivot_table(index="N", columns="pitch_mm", values="sigma")
++
++    pv = grid(method).dropna(how="all").dropna(axis=1, how="all")
+     X, Y = np.meshgrid(np.log10(pv.columns.values), np.log10(pv.index.values))
+     fig = plt.figure(figsize=(9, 8))
+     ax = fig.add_subplot(111, projection="3d")
+-    surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k", alpha=0.9)
++    surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k",
++                           alpha=0.6 if overlay else 0.9)   # mplot3d does not depth-sort artists
++    title = rf"$\sigma_\theta(\Delta x, N)$: {method}"
++    if overlay:
++        po = grid(overlay).reindex(index=pv.index, columns=pv.columns)
++        ax.plot_wireframe(X, Y, np.log10(po.values), color="tab:red", lw=0.9)
++        ax.legend(handles=[Patch(facecolor=plt.cm.viridis(0.6), edgecolor="k", label=method),
++                           Line2D([], [], color="tab:red", lw=0.9, label=overlay)],
++                  loc="upper left", fontsize=9)
++        title = rf"$\sigma_\theta(\Delta x, N)$: {method} (surface) vs {overlay} (wireframe)"
+     ax.view_init(elev=24, azim=-215)
+     ax.set(xlabel=r"$\log_{10}\Delta x$ [mm]", ylabel=r"$\log_{10}N$", zlabel=r"$\log_{10}\sigma_\theta$ [deg]",
+-           title=rf"$\sigma_\theta(\Delta x, N)$: {method}")
++           title=title)
+     fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08,
+                  label=r"$\log_{10}\sigma_\theta$ [deg]")
+     return fig
+@@ -901,7 +962,7 @@ def landscape(run, methods=None, N=None, trials=0):
+             tied = ((Lm.loss == mins).groupby(Lm.trial).sum() > 1).mean()
+             mk, ls = STYLES[i % len(STYLES)]
+             ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8,
+-                    label=f"{m} (ties {tied:.0%})")
++                    label=f"{mlabel(m)} (ties {tied:.0%})")
+             ax.fill_between(mu.index, y - e, y + e, color=f"C{i}", alpha=0.15)
+             for t in sorted(Lm.trial.unique())[:trials]:
+                 c = Lm[Lm.trial == t].sort_values("phi")
+@@ -950,10 +1011,10 @@ def bin_scan(run, ref="centroid_cont", extra=()):
+                     th = float(sn[sn.method == m].Theta.iloc[0])
+                     ax.plot(float(specs[m].get("bin_mm") or p), (th_ref / th) ** 2, ls="none",
+                             marker="osD^v"[k % 5], mfc="none", color=f"C{j}", ms=9,
+-                            label=m if j == 0 else None)
++                            label=mlabel(m) if j == 0 else None)
+         ax.axvline(p, color="gray", ls=":", lw=1)
+         ax.set(xscale="log", title=plabel(p), xlabel="FND bin width [mm]")
+-    axes[0][0].set_ylabel(rf"$(\Theta_{{\rm {ref.replace('_', ' ')}}}/\Theta_{{\rm FND}})^2$")
++    axes[0][0].set_ylabel(r"$(\Theta_{\rm centroid}/\Theta_{\rm FND})^2$")
+     axes[0][0].legend(fontsize=8)
+     fig.tight_layout()
+     return fig
+@@ -989,8 +1050,9 @@ def hits(run=None, pitches=(150, 50, 5), n_events=40, width=450.0):
+ 
+ 
+ # ----------------------------------------------------------------------------- driver
+-def make_plots(run, only=None, **overrides):
+-    """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir."""
++def make_plots(run, only=None, formats=("png",), **overrides):
++    """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir, once per
++    file format in `formats` (png, pdf, ...)."""
+     entries = list(run.config.get("plots", []))
+     if only:
+         entries = [e for e in entries if only in (e["figure"], e.get("name"))] or [{"figure": only}]
+@@ -1007,8 +1069,9 @@ def make_plots(run, only=None, **overrides):
+         except Exception as exc:  # keep going; one bad figure should not block the rest
+             print(f"[plot] {name}: FAILED ({type(exc).__name__}: {exc})")
+             continue
+-        fig.savefig(run.plot_dir / f"{name}.png", bbox_inches="tight")
++        for fmt in formats:
++            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight")
++            out.append(run.plot_dir / f"{name}.{fmt}")
++            print(f"[plot] {out[-1]}")
+         plt.close(fig)
+-        out.append(run.plot_dir / f"{name}.png")
+-        print(f"[plot] {out[-1]}")
+     return out
+diff --git a/dirreco/selftest_emd.py b/dirreco/selftest_emd.py
+index 7c96de3..291b5fb 100644
+--- a/dirreco/selftest_emd.py
++++ b/dirreco/selftest_emd.py
+@@ -4,7 +4,8 @@
+ 
+ 0. emd_sliced (numpy and torch paths) equals the old per-angle-sort loss, on and off the
+    1-deg direction grid, for n_proj 32 and 36, mean and max.
+-1. emd_sliced large-template path: c = 1 equals the equal-size numpy path; c = 5 equals
++1. emd_sliced large-template path: c = 1 equals the equal-size numpy path, also via loss() with
++   `device` set (the opt-in torch route for equal sizes); c = 5 equals
+    brute-force 1D W1 (scipy) averaged over the same directions; with ref_mult 20 and zoom, the
+    reference sort cached across the scan stages (_sorted_ref) gives the identical estimate.
+ 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
+@@ -66,6 +67,11 @@ def check_sliced_large_ref(ev, rng):
+     a = m.loss(meas, ev.take(idx[n:2 * n]), None)
+     b = m._loss_large_ref(x, y, xr, yr)
+     ok &= _ok(np.allclose(a, b, rtol=1e-10, atol=1e-9), f"c=1 torch == numpy (max diff {np.abs(a - b).max():.2e} mm)")
++    import torch
++    dev = "cuda" if torch.cuda.is_available() else "cpu"
++    md = build("d", {"type": "emd_sliced", "scan": [-20, 20, 5], "device": dev})
++    b = md.loss(meas, ev.take(idx[n:2 * n]), None)              # device set: equal sizes via torch
++    ok &= _ok(np.allclose(a, b, rtol=1e-10, atol=1e-9), f"device {dev}: loss() == numpy (max diff {np.abs(a - b).max():.2e} mm)")
+     x, y, xr, yr = m.clouds(meas, ref, None)                     # c = 5
+     got = m._loss_large_ref(x, y, xr, yr)
+     dirs = _directions(m.n_proj)
+diff --git a/ldm/submit_eval.sh b/ldm/submit_eval.sh
+index 9d14e8d..ce49463 100755
+--- a/ldm/submit_eval.sh
++++ b/ldm/submit_eval.sh
+@@ -20,7 +20,9 @@
+ #
+ # Requests = ~1.25x the cost MEASURED on the first run (2026-11-24, jobs 63312878 / 63312881, 2M events):
+ #   Job 1: 32.4 min, MaxRSS 0.8 GB on an A100-SXM4-80GB (iaifi_gpu): sampling 1756 s = 0.88 ms/event at
+-#     DDIM-1000 (2.5x the MIG-slice rate), evaluate.py ~2 min -> 1 GPU, 2 cores, 2G, 0:42.
++#     DDIM-1000 (2.5x the MIG-slice rate), evaluate.py ~2 min -> 1 GPU, 1 core, 2G, 0:42.
++#     CPU: jobs 63312878 / 63475903 / 63825910 at -c 2 used 0.91-0.93 cores (FASRC utilization email,
++#     2026-12-02): one Python thread drives the GPU, so -c 1.
+ #     Re-run 63475903 (e137_fix, 2026-11-24): 31.5 min, 0.76 GB. 0:42 = 1.3x; 2G is 2.5x but tiny.
+ #     For N=9M pass GPU_TIME=02:50:00 (9M x 0.88 ms = 132 min + evaluate, x1.25; memory not measured at 9M).
+ #   Job 2: 25.0 min, MaxRSS 2.5 GB. Each run is bounded by its slowest N=10k grid point (K=1000 trials,
+@@ -52,7 +54,7 @@ if [[ -z "${SLURM_JOB_ID:-}" ]]; then
+     # Email: job 1 only on failure (job 2 is then cancelled), job 2 on end or failure -> one mail per outcome.
+     # Mail goes to the address on your cluster account; MAIL_USER=<address> overrides it.
+     MAIL=(${MAIL_USER:+--mail-user=$MAIL_USER})
+-    j1=$(sbatch --parsable "${MAIL[@]}" --mail-type=FAIL -J ldm_eval_gen -p iaifi_gpu --gres=gpu:1 -c 2 --mem=2G -t "${GPU_TIME:-00:42:00}" \
++    j1=$(sbatch --parsable "${MAIL[@]}" --mail-type=FAIL -J ldm_eval_gen -p iaifi_gpu --gres=gpu:1 -c 1 --mem=2G -t "${GPU_TIME:-00:42:00}" \
+         --chdir="$LDM_DIR" -o "$LDM_DIR/logs/slurm-%x-%j.out" --export=ALL,STAGE=gen "$LDM_DIR/submit_eval.sh")
+     j2=$(sbatch --parsable "${MAIL[@]}" --mail-type=END,FAIL -J ldm_eval_closure -p sapphire -c 18 --mem=3G -t 00:32:00 \
+         --dependency=afterok:"$j1" --kill-on-invalid-dep=yes \
+diff --git a/ldm/submit_sample.sh b/ldm/submit_sample.sh
+index 91d0ce0..01c0f35 100755
+--- a/ldm/submit_sample.sh
++++ b/ldm/submit_sample.sh
+@@ -12,11 +12,18 @@
+ #   evaluate.py: ~1 min, 1.6 GB (measured on CPU).
+ #   Default request fits 2M events at 1000 steps: 1.2 x 77 min -> -t 0-01:35. For 9M events pass
+ #   -t 0-06:45 on the sbatch line. Host RAM for sampling not measured (estimate ~3.5 GB for 9M) -> 5G.
++#   iaifi_gpu is full A100-SXM4-80GB, 2.5x the MIG rate: 0.88 ms/event for DDIM-1000 or ancestral
++#     (job 63825910, e137_ddpm: 2M in 1754 s, job 31.9 min, MaxRSS 0.70 GB with evaluate.py).
++#     10M ancestral (e137_ddpm_10M, 2026-12-03): 10M x 0.88 ms = 147 min + ~2 min evaluate, x1.15
++#     -> -t 0-02:55. Host RAM not measured at 10M: ~0.85 GB of float64 arrays on top of 0.7 GB -> --mem=3G.
++#     sbatch -t 0-02:55 --mem=3G submit_sample.sh logs/2026-11-17T00-25-22_ibd-ddpm/checkpoints/epoch=000137.ckpt \
++#         e137_ddpm_10M 10000000 --ddim-steps 0 --seed 2
+ #   sample.py writes its measured time to samples/<name>/meta.json ("seconds").
++#   CPU: one Python thread drives the GPU -> -c 1 (ldm_eval_gen at -c 2 used ~0.93 cores, 2026-11-24/26).
+ #SBATCH -J ldm_sample
+ #SBATCH -p iaifi_gpu
+ #SBATCH --gres=gpu:1
+-#SBATCH -c 2
++#SBATCH -c 1
+ #SBATCH --mem=5G
+ #SBATCH -t 0-01:35
+ #SBATCH -o logs/slurm-%x-%j.out
+diff --git a/ldm/submit_train.sh b/ldm/submit_train.sh
+index 178a748..53b63c4 100755
+--- a/ldm/submit_train.sh
++++ b/ldm/submit_train.sh
+@@ -13,7 +13,8 @@
+ #     check_val_every_n_epoch: 2, 150 epochs = 150 x 63 s + 75 x 62 s = 3.9 h -> -t 0-04:45.
+ #     A full A100 should be faster (not measured).
+ #   Memory: GPU peak 1.75 GB; host RSS peak 1.71 GB -> --mem=3G.
+-#   CPU: one Python thread drives the GPU; data are batched in-process (num_workers=0) -> -c 2.
++#   CPU: one Python thread drives the GPU; data are batched in-process (num_workers=0) -> -c 1
++#     (the GPU jobs at -c 2 used ~1 core, FASRC utilization email 2026-12-02).
+ # Cheaper variants (pass on the command line; the time scales accordingly):
+ #   lightning.trainer.check_val_every_n_epoch=5   -> 150 x 63 + 30 x 62 s = 3.1 h  (sbatch -t 0-03:45)
+ #   Changing max_epochs: also set model.params.scheduler_config.params.max_decay_steps=<epochs x 1587>.
+@@ -22,7 +23,7 @@
+ #SBATCH -J ldm_train
+ #SBATCH -p iaifi_gpu
+ #SBATCH --gres=gpu:1
+-#SBATCH -c 2
++#SBATCH -c 1
+ #SBATCH --mem=3G
+ #SBATCH -t 0-04:45
+ #SBATCH -o logs/slurm-%x-%j.out
+diff --git a/plot.py b/plot.py
+index 5e1fc5d..c7406c9 100644
+--- a/plot.py
++++ b/plot.py
+@@ -6,6 +6,7 @@
+     python plot.py legacy:capacity_exposure        # Max's tables -> results/plots/legacy_capacity_exposure/
+     python plot.py capacity_exposure --figure capacity --methods fnd_parab,emd_paired --ref centroid_disc
+     python plot.py data --figure hits              # figures that only need the dataset
++    python plot.py paper_main --format png,pdf --out DIR   # vector copies for the paper
+ 
+ Legacy keys: capacity_exposure scaling emd_sparsity phase_space dense_kink smearing fnd_refine angle_sweep
+ Figures: capacity exposure methods angle pitch scan_window solver scaling crlb smearing phase3d full360 pair landscape hits
+@@ -24,6 +25,7 @@ def main():
+     ap.add_argument("--method", help="single method (phase3d/full360)")
+     ap.add_argument("--ref", help="reference method drawn dotted")
+     ap.add_argument("--out", help="output directory (default: <run>/plots)")
++    ap.add_argument("--format", default="png", help="comma list of file formats, e.g. png,pdf (default png)")
+     a = ap.parse_args()
+ 
+     if a.source == "data":
+@@ -34,7 +36,7 @@ def main():
+             run.plot_dir = Path(a.out)
+     plots.make_plots(run, only=a.figure,
+                      methods=a.methods.split(",") if a.methods else None,
+-                     method=a.method, ref=a.ref)
++                     method=a.method, ref=a.ref, formats=a.format.split(","))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/slurm/README.md b/slurm/README.md
+index 0eb7c0f..0b2cefc 100644
+--- a/slurm/README.md
++++ b/slurm/README.md
+@@ -22,6 +22,7 @@ The 2026-11-16 model:
+ | `crlb_angle.sh` | — (`python -m dirreco.fisher --theta 0,...,45` at 50, 100, 150 mm → `results/crlb/crlb_angle.*`, not `crlb.*`) | ~0.08 CPU-h | ~4.0 min modelled; **4.7 min, 1.23 GiB measured** (job 64372939; 16–17 / 6 / 2 s per θ) | sapphire, 4 cores, 1.6 GB (was 2.2), 6 min (finer pitches: use `crlb.sh`'s 2.2 GB) |
+ | `crlb.sh` | — (`python -m dirreco.fisher`: Gaussian self-test + real pool → `results/crlb/`) | ~0.25 CPU-h | **3.8–4.8 min, 1.26–1.71 GiB measured** (two runs) | sapphire, 4 cores, 2.2 GB, 6 min |
+ | `scan_window.sh` | scan_window (27 tasks, K = 200). **Done 2026-12-01** (resume job 65171119, 41.9 min, 5.44 GiB; nothing left to run). Job 65105639 (11 workers, 41 min) timed out with 20 of 27 grid points done (all 18 N ≤ 300 and 2 of 9 N = 1k); the script now passes `--resume` whenever `logs/config.yaml` exists, like `paper_angle.sh` | Remaining 7 N = 1k tasks: **measured** 2405–2416 s per task in 65105639 (12.0 s per trial; a lower bound for the 7 lost tasks, still running at 2418 s), 1.24× the superseded K = 2 model (~1950 s) | 43–44 min on 7 workers in one wave (2420–2500 s of tasks + 50 s start-up + ~90 s plots, unmeasured); memory 8.25 GiB measured at 11 workers (~5.5 GiB modelled at 7); GPU ~18 of 80 GB | iaifi_gpu, 1 A100, 7 cores (was 11), 10 GB (was 14), 53 min (was 41). Fresh run: `sbatch -c 11 --export=ALL,JOBS=11 slurm/scan_window.sh` (same `-t` and `--mem`) |
++| `phase_space_fine.sh` | phase_space_fine (179 tasks, K = 200; `emd_sliced` on the GPU). Timed 2026-12-03, interactive gpu_test 65960266 (MIG 3g.20gb, 4 workers): K = 2 run 106 s, 422 s of tasks, 4.83 GB PSS | 11.7 worker-h (K = 2 task time × 100) | 59 min on 12 workers sharing 1 A100 (longest task ~1100 s); 13.1 GB | iaifi_gpu, 1 A100, 12 cores, 15 GB, 1 h 16 min; resumes like `paper_angle.sh` |
+ 
+ **Measured on the first full runs (2026-11-16 to 11-30, `seff`/`sacct`):**
+ 
+@@ -111,6 +112,6 @@ Measured peak memory (PSS of the whole process tree):
+ 
+ ## Re-measuring
+ 
+-After a run, `seff <jobid>` gives the real CPU efficiency and peak memory. To size a new method, run it on a reduced grid under `slurm/memwatch.sh python run.py ... --K 2`. The script prints the peak PSS summed over the process tree.
++After a run, `seff <jobid>` gives the real CPU efficiency and peak memory. To size a new method, run it on a reduced grid under `slurm/memwatch.sh python run.py ... --K 2`. The script prints the peak PSS summed over the process tree. Request `-c` from that efficiency, not with a spare core: the single-process GPU scripts (`cnn/submit_train.sh`, `ldm/submit_{train,sample,eval}.sh`) keep one core busy and request `-c 1`. At `-c 2`, jobs 63312878, 63475903, 63825910 and 63825937 ran at 45–49 % and drew a FASRC low-utilization email (2026-12-02).
+ 
+ The engine starts the largest-N grid points first when `--jobs > 1`, so the slowest tasks don't form a tail. Seeds are per task, so the results don't depend on task order.

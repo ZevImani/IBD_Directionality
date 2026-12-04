@@ -31,7 +31,7 @@ from omegaconf import OmegaConf
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ldm.data.ibd import BOX_MM  # noqa: E402
-from ldm.models.diffusion.event_ddpm import load_event_ddpm  # noqa: E402
+from ldm.models.diffusion.event_ddpm import ancestral_first_t, load_event_ddpm  # noqa: E402
 from ldm.modules.diffusionmodules.util import make_ddim_timesteps  # noqa: E402
 
 
@@ -50,7 +50,7 @@ def main():
     ap.add_argument("-n", "--n-events", type=int, default=2_000_000)
     ap.add_argument("-o", "--outdir", required=True)
     ap.add_argument("--ddim-steps", type=int, default=1000,
-                    help="DDIM steps; 0 = ancestral DDPM over all timesteps. <1000 biases the width "
+                    help="DDIM steps; 0 = ancestral DDPM (from t=998 for cosine). <1000 biases the width "
                          "(exact-denoiser test: -0.4%% at 250, -1.1%% at 100)")
     ap.add_argument("--eta", type=float, default=0.0, help="DDIM eta (0 = deterministic)")
     ap.add_argument("--batch-size", type=int, default=262_144)
@@ -80,10 +80,10 @@ def main():
     os.makedirs(a.outdir, exist_ok=True)
     np.save(os.path.join(a.outdir, "vertices.npy"), vtx)
     np.save(os.path.join(a.outdir, "captures.npy"), vtx + r)
-    # First timestep actually sampled from (the DDIM schedule skips alpha_bar < 1e-6, i.e. t=999 for cosine).
+    # First timestep actually sampled from (DDIM and ancestral skip alpha_bar < 1e-6, i.e. t=999 for cosine).
     first_t = (int(make_ddim_timesteps("uniform", a.ddim_steps, model.num_timesteps, verbose=False,
                                        alphas_cumprod=model.alphas_cumprod.cpu().numpy())[-1])
-               if a.ddim_steps else model.num_timesteps - 1)
+               if a.ddim_steps else ancestral_first_t(model.alphas_cumprod))
     meta = dict(checkpoint=os.path.abspath(a.resume), config=os.path.abspath(cfg_path), n_events=len(r),
                 first_t=first_t,
                 dims=model.dims, ddim_steps=a.ddim_steps, eta=a.eta, ema=not a.no_ema,

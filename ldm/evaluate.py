@@ -15,6 +15,8 @@ Tests (all on the displacement r = capture - vertex, mm):
   physics       per pitch: usable fraction, theta0 = std(r_y)/mean(r_x) on usable events (the
                 centroid's Theta, what sets every method's resolution), centroid angle (must be 0)
   marginals     KS statistic and W1 of r_x, r_y, r_z, |r_xy|, phi_xy, |r|; tail fractions
+  full set      max |r| and the indices of events beyond the real max over ALL generated events, not
+                only the first n (the 10M set's two 80/150 m outliers sat beyond 1M, 2026-12-04)
   binned        two-sample chi2/ndf of the 2D (r_x, r_y) histogram, and of the detector's cell-hop
                 histogram (vertex and capture snapped to cells) at several pitches
   c2st          classifier two-sample test: AUC of a gradient-boosted classifier trained to tell
@@ -151,6 +153,20 @@ def t_marginals(rep, A, B, G):
     return out
 
 
+def t_full_set(rep, v_mm, c_mm, rmax, chunk=1_000_000):
+    """Max |r| and the events beyond the real max over every generated event (memory-mapped, chunked)."""
+    big, idx, top = [], [], 0.0
+    for i in range(0, len(v_mm), chunk):
+        a = np.linalg.norm(np.asarray(c_mm[i:i + chunk]) - np.asarray(v_mm[i:i + chunk]), axis=1)
+        top = max(top, float(a.max()))
+        k = np.nonzero(a > rmax)[0]
+        idx += (k + i).tolist(); big += a[k].tolist()
+    rep(f"\n== full generated set ({len(v_mm):,} events): max |r| {top:.0f} mm;  {len(idx)} events beyond the real max"
+        f" ({rmax:.0f} mm)" + (f": index:|r| {[(j, round(r)) for j, r in zip(idx[:10], big[:10])]}" if idx else ""))
+    return dict(n=int(len(v_mm)), max_gen=top, real_max=float(rmax), n_beyond_real_max=len(idx),
+                index=idx[:100], r=big[:100])
+
+
 def t_binned(rep, A, B, G, vA, cA, vB, cB, vG, cG, pitches, outdir):
     rep("\n== binned two-sample chi2/ndf")
     edges = np.arange(-250, 251, 5.0)
@@ -270,6 +286,7 @@ def main():
     vG = np.load(os.path.join(a.samples, "vertices.npy"), mmap_mode="r")
     cG = np.load(os.path.join(a.samples, "captures.npy"), mmap_mode="r")
     n = min(n, len(vG))
+    full = (vG, cG)
     vG, cG = np.array(vG[:n]), np.array(cG[:n])
     v, c = load_split("eval", max_events=2 * n)
     vA, cA, vB, cB = v[:n], c[:n], v[n:2 * n], c[n:2 * n]
@@ -288,6 +305,7 @@ def main():
     res["moments"] = t_moments(rep, A, B, G)
     res["physics"] = t_physics(rep, A, B, G, pitches)
     res["marginals"] = t_marginals(rep, A, B, G)
+    res["full_set"] = t_full_set(rep, *full, max(np.linalg.norm(A, axis=1).max(), np.linalg.norm(B, axis=1).max()))
     if "binned" not in skip:
         res["binned"] = t_binned(rep, A, B, G, vA, cA, vB, cB, vG, cG, pitches, outdir)
     if "c2st" not in skip:

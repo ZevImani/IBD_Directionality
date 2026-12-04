@@ -28,6 +28,12 @@ output mean and std exactly, with no sampling noise.
                            response starting at t=999 is within 1.5x of starting at t=998. A single
                            t=999 step multiplies eps errors by 31.6 (vs posterior std 1.0), but the
                            998 noisy steps after it wash that out: measured 1.01x (2026-11-26).
+                           That holds for small constant errors only (see the next test).
+  test_ancestral_first_step EventDDPM.p_sample_loop starts at ancestral_first_t (t=998 for cosine), and
+                           that first step multiplies eps errors by at most MAX_STEP_AMP. From t=999 it
+                           is 31.6x: for tail draws |x_T| > ~5.3 the trained network's eps error is
+                           0.3-0.5, x_998 lands at |x| ~ 7-15 and the chain runs away to |r| = 80-250 m
+                           (~2-7e-7 of events; e137_ddpm_10M and probe_outliers.py, 2026-12-04).
 
 Each cliff test also runs the sampler with the guard switched off (min_alpha_cumprod=0). If the schedule
 has a cliff, that control must fail, which shows the test can detect it.
@@ -43,6 +49,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ldm.models.diffusion.ddim import DDIMSampler  # noqa: E402
 from ldm.models.diffusion.plms import PLMSSampler  # noqa: E402
 from ldm.models.diffusion.ddpm import DDPM  # noqa: E402
+from ldm.models.diffusion.event_ddpm import EventDDPM, ancestral_first_t  # noqa: E402
 from ldm.modules.diffusionmodules.util import make_beta_schedule, make_ddim_timesteps  # noqa: E402
 
 CFG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "configs", "ibd-ddpm.yaml")
@@ -56,6 +63,7 @@ M, S = 16.8 / SCALE_MM, 44.0 / SCALE_MM          # toy data mean / std per axis,
 STEPS = (100, 250, 500, 1000)                     # DDIM step counts to test
 MAX_RATIO = 10.0
 MAX_AMPLIFICATION = 1.5
+MAX_STEP_AMP = 3.0      # eps-error gain of the ancestral chain's first step (from t=998: 1.5; t=999: 31.6)
 # (max |mean - truth| mm, max |std/truth - 1|) per step count. Analytic values for the cosine schedule
 # (2026-11-24): S=1000 -0.023 mm / -0.12%; 500 -0.046 / -0.25%; 250 -0.046 / -0.49%; 100 -0.18 / -1.2%.
 BIAS_TOL = {1000: (0.05, 0.002), 500: (0.07, 0.004), 250: (0.08, 0.007), 100: (0.25, 0.016)}
@@ -184,6 +192,38 @@ def test_ancestral(delta=1e-3):
     print(f"  ancestral error response: from t={T - 1} {resp[T - 1]:.3f}, from t={T - 2} {resp[T - 2]:.3f}"
           f" -> {r:.3f}x (limit {MAX_AMPLIFICATION})")
     assert 1 / MAX_AMPLIFICATION <= r <= MAX_AMPLIFICATION, f"ancestral: the t={T - 1} step amplifies eps errors {r:.1f}x"
+
+
+def first_step_gain(t):
+    """Gain from an eps error to the mean of x_{t-1} in one ancestral step: coef1 * sqrt((1-ab)/ab)."""
+    ab, ab_prev = AC[t], (AC[t - 1] if t > 0 else 1.0)
+    return np.sqrt(ab_prev) * BETAS[t] / (1 - ab) * np.sqrt((1 - ab) / ab)
+
+
+class _LoopStub:
+    """Just enough of EventDDPM to run its p_sample_loop and record the timesteps it visits."""
+    def __init__(self):
+        self.betas = torch.tensor(BETAS)
+        self.alphas_cumprod = torch.tensor(AC)
+        self.log_every_t, self.clip_denoised, self.visited = 200, False, []
+
+    def p_sample(self, x, t, clip_denoised):
+        self.visited.append(int(t[0]))
+        return x
+
+
+def test_ancestral_first_step():
+    stub = _LoopStub()
+    EventDDPM.p_sample_loop(stub, (2, 3))
+    ft = ancestral_first_t(AC)
+    assert stub.visited == list(range(ft, -1, -1)), f"p_sample_loop visits t={stub.visited[0]}..{stub.visited[-1]}, expected {ft}..0"
+    g = first_step_gain(ft)
+    print(f"  EventDDPM.p_sample_loop: t={ft}..0 ({len(stub.visited)} steps); first-step eps gain {g:.2f}x (limit {MAX_STEP_AMP})")
+    assert g <= MAX_STEP_AMP, f"ancestral first step (t={ft}) amplifies eps errors {g:.1f}x"
+    if HAS_CLIFF:
+        g0 = first_step_gain(ancestral_first_t(AC, 0.0))
+        print(f"  control, guard off: first t={T - 1}, gain {g0:.1f}x (must exceed the limit)")
+        assert g0 > MAX_STEP_AMP, "control: the test no longer sees the t=999 amplification"
 
 
 if __name__ == "__main__":

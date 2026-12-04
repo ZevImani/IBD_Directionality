@@ -11,6 +11,7 @@ theta0 ratios at 50 mm pitch, centroid angle). The image logger shows the margin
 """
 from contextlib import nullcontext
 
+import numpy as np
 import torch
 from torch.optim.lr_scheduler import LambdaLR
 from tqdm import tqdm
@@ -19,6 +20,22 @@ from ldm import ibd_metrics
 from ldm.models.diffusion.ddim import DDIMSampler
 from ldm.models.diffusion.ddpm import DDPM
 from ldm.util import instantiate_from_config
+
+
+def ancestral_first_t(alphas_cumprod, min_alpha_cumprod=1e-6):
+    """First timestep of the ancestral chain: the largest t with alpha_bar_t >= min_alpha_cumprod
+    (998 for the cosine schedule, T-1 for schedules without a cliff). Same rule as make_ddim_timesteps.
+
+    Why: the cosine schedule clips the last beta to 0.999, so alpha_bar[999] = 1e-3 * alpha_bar[998].
+    The step out of t=999 multiplies the eps error by coef1 * sqrt(1/alpha_bar) = 31.6. The MLP's
+    output is bounded (LayerNorm head), so for tail draws |x_T| > ~5.3 its eps_hat falls short of
+    eps = x by 0.3-0.5, x_998 lands at |x| ~ 7-15, and the chain never returns: ~2-7e-7 of events
+    end at |r| = 80-250 m (e137_ddpm_10M, probe_outliers.py, 2026-12-04). From t=998 the first step
+    amplifies by 1.5 and the probe found 0 runaways in 50M. x_998 is still pure noise
+    (sqrt(alpha_bar) = 1.6e-3), so starting there from N(0, 1) is exact to ~1e-3.
+    """
+    ab = np.asarray(alphas_cumprod.detach().cpu() if torch.is_tensor(alphas_cumprod) else alphas_cumprod)
+    return int(np.nonzero(ab >= min_alpha_cumprod)[0].max())
 
 
 class EventDDPM(DDPM):
@@ -50,8 +67,8 @@ class EventDDPM(DDPM):
     def sample_events(self, n, ddim_steps=1000, eta=0.0, batch_size=262_144, use_ema=True, progress=False):
         """n generated displacements, (n, dims) float64 in mm on the CPU.
 
-        ddim_steps: number of DDIM steps; 0/None runs the full ancestral DDPM chain
-        (num_timesteps steps). eta=0 is deterministic DDIM, eta=1 is DDPM-like.
+        ddim_steps: number of DDIM steps; 0/None runs the ancestral DDPM chain from
+        ancestral_first_t (t=998 for cosine). eta=0 is deterministic DDIM, eta=1 is DDPM-like.
         """
         out = []
         with (self.ema_scope() if use_ema else nullcontext()):
@@ -64,6 +81,20 @@ class EventDDPM(DDPM):
                     x = self.p_sample_loop((b, self.dims))
                 out.append(x.double().cpu() * self.scale_mm)
         return torch.cat(out)
+
+    @torch.no_grad()
+    def p_sample_loop(self, shape, return_intermediates=False):
+        """DDPM.p_sample_loop, but started at ancestral_first_t (t=998 for cosine), not T-1."""
+        device, b = self.betas.device, shape[0]
+        first_t = ancestral_first_t(self.alphas_cumprod)
+        img = torch.randn(shape, device=device)
+        intermediates = [img]
+        for i in range(first_t, -1, -1):
+            img = self.p_sample(img, torch.full((b,), i, device=device, dtype=torch.long),
+                                clip_denoised=self.clip_denoised)
+            if i % self.log_every_t == 0 or i == first_t:
+                intermediates.append(img)
+        return (img, intermediates) if return_intermediates else img
 
     # ------------------------------------------------------------------ validation
     @torch.no_grad()

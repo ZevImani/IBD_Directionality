@@ -50,6 +50,50 @@ def plabel(p):
     return rf"$\Delta x = {p:g}$ mm"
 
 
+# Display names for figure text; config keys stay the identifiers in every CSV. Unknown keys
+# are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
+METHOD_LABELS = {
+    "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
+    "fnd_parab": "FND", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+    "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
+    "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
+    "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
+    "emd_sliced_disc_t20": r"sliced $W_1$ (cell, 20$N$ template)",
+    "emd_exact": r"exact $W_1$ (continuous, split-half)",
+    "emd_exact_disc": r"exact $W_1$ (cell, split-half)",
+    "emd_exact_disc_t20": r"exact $W_1$ (cell, 20$N$ template)",
+    "emd_paired": "index-paired proxy",
+    "cnn_cont": "CNN (continuous)", "cnn_disc": "CNN (cell)",
+}
+# scan_window estimators, keyed by the name without the _w15 / _full search suffix
+SCAN_LABELS = {"emd_sliced": r"sliced $W_1$", "emd_sliced_max": r"max-sliced $W_1$",
+               "mmd_energy": "MMD, energy kernel", "mmd_gaussian50": "MMD, Gaussian 50 mm",
+               "mmd_laplacian50": "MMD, Laplacian 50 mm", "emd_exact": r"exact $W_1$",
+               "emd_sinkhorn": r"Sinkhorn $W_1$"}
+
+
+def mlabel(m, short=False):
+    """Display name of method key m; short=True drops the parenthesised qualifiers."""
+    if m in METHOD_LABELS:
+        lab = METHOD_LABELS[m]
+    else:
+        base = m[:-5] if m.endswith("_full") else m[:-4] if m.endswith("_w15") else None
+        lab = SCAN_LABELS.get(base, m) + (r" ($\pm15^\circ$ window)" if m.endswith("_w15") else "") \
+            if base else m
+    return lab.split(" (")[0] if short else lab
+
+
+def _summary_with(run, s, sources):
+    """run.summary s with method m's rows taken from study sources[m] (e.g. fnd_parab from
+    paper_main_fnd, rerun after the tie fix)."""
+    import pandas as pd
+    from . import results
+    for m, study in (sources or {}).items():
+        o = results.load_run(study).summary
+        s = pd.concat([s[s.method != m], o[o.method == m]], ignore_index=True)
+    return s
+
+
 def _methods(s, methods, exclude=()):
     if methods:
         return [m for m in methods if m in set(s["method"])]
@@ -93,12 +137,13 @@ def _pitch_legend(ax, pitches, extra=(), **kw):
 
 # ----------------------------------------------------------------------------- figures
 @figure("capacity")
-def capacity(run, methods=None, ref="centroid_disc", x="N"):
+def capacity(run, methods=None, ref="centroid_disc", x="N", sources=None):
     """sigma_theta vs N_usable (x='N') or vs total exposure (x='n_total'); one panel per
     method, reference method dotted, dashed: the per-pitch CRLB of the method's readout
     (_crlb_bound; theta0 where the pitch has no CRLB, the legacy constant for legacy tables).
-    Only the first theta_true is shown."""
-    s = run.summary
+    Only the first theta_true is shown. sources: {method: study} takes that method's rows from
+    another run (_summary_with)."""
+    s = _summary_with(run, run.summary, sources)
     if (s["sweep_var"] == x).any():
         s = s[s["sweep_var"] == x]
     s = s[s["theta_true"] == s["theta_true"].iloc[0]]
@@ -131,14 +176,14 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
             xs = np.logspace(np.log10(s[x].min()), np.log10(s[x].max()), 50)
             ax.plot(xs, LEGACY_THETA0 / np.sqrt(xs), "k--", lw=1.2)
         ax.axhline(1.0, color="gray", ls=":", lw=1.2)
-        ax.set(xscale="log", yscale="log", title=m,
+        ax.set(xscale="log", yscale="log", title=mlabel(m),
                xlabel=r"usable events $N$" if x == "N" else r"total events $n_{\rm total} = N/\epsilon$")
     for row in axes:
         row[0].set_ylabel(r"$\sigma_\theta$ [deg]")
     bound = (" / ".join(sorted(bound_labels)) + r" $/\sqrt{N}$ (per pitch, method's readout)" if engine_run
              else rf"$\Theta_0 = {LEGACY_THETA0}$ (legacy constant)")
     extra = [Line2D([], [], color="k", marker="o", lw=1.8, label="method"),
-             Line2D([], [], color="k", marker="s", ls=":", ms=3.5, lw=1.2, label=f"{ref} (ref)"),
+             Line2D([], [], color="k", marker="s", ls=":", ms=3.5, lw=1.2, label=f"{mlabel(ref)} (ref)"),
              Line2D([], [], color="k", ls="--", lw=1, label=bound)]
     _pitch_legend(axes.flat[len(ms) - 1], _pitches(s), extra, loc="upper right")
     fig.tight_layout()
@@ -146,8 +191,8 @@ def capacity(run, methods=None, ref="centroid_disc", x="N"):
 
 
 @figure("exposure")
-def exposure(run, methods=None, ref="centroid_disc"):
-    return capacity(run, methods=methods, ref=ref, x="n_total")
+def exposure(run, methods=None, ref="centroid_disc", sources=None):
+    return capacity(run, methods=methods, ref=ref, x="n_total", sources=sources)
 
 
 # ----------------------------------------------------------------------------- method comparison
@@ -262,7 +307,7 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
             c = FAMILY_COLORS.get(fam, "#52514e")
             st = READOUT_STYLE[readout]
             kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
-                      mfc=st["mfc"] or c, mew=1.6, label=f"{m}  ({readout})")
+                      mfc=st["mfc"] or c, mew=1.6, label=mlabel(m))
             sq = np.sqrt(d["N"])
             row[0].plot(d["N"], d["sigma"], **kw)
             lo, hi = ratio_range
@@ -289,15 +334,15 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
             row[1].set_ylim(a - 0.08 * (b - a), b + 0.08 * (b - a))
         for m, t_lo, t_hi, r_lo, r_hi in off_scale:
             for ax, txt in ((row[1], f"{t_lo:.0f}-{t_hi:.0f}"), (row[2], f"{r_lo:.2f}-{r_hi:.2f}")):
-                ax.text(0.02, 0.03, f"off scale: {m} {txt}", transform=ax.transAxes,
+                ax.text(0.02, 0.03, f"off scale: {mlabel(m)} {txt}", transform=ax.transAxes,
                         fontsize=8.5, color="#52514e")
         K = int(stats["K"].min()) if not stats.empty else 0
         row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]",
                    title=f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
         row[1].set(xscale="log", ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
                    title=r"$\Theta$: lower = fewer events needed")
-        row[2].set(xscale="log", ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of " + ref,
-                   title=f"ratio to {ref} (95% CI)")
+        row[2].set(xscale="log", ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of " + mlabel(ref),
+                   title=f"ratio to {mlabel(ref)} (95% CI)")
         for ax in row:
             ax.set_xlabel(r"usable events $N$")
         row[0].legend(fontsize=8.5, loc="upper right")
@@ -347,14 +392,14 @@ def angle(run, methods=None, n_boot=1000):
             c = FAMILY_COLORS.get(fam, "#52514e")
             sty = READOUT_STYLE[ro]
             kw = dict(color=c, ls=sty["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
-                      mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=f"{m}  ({ro})")
+                      mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
             row[0].errorbar(d["theta"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
                             (d["sigma_hi"] - d["sigma"]) * sq], **kw)
             if fam != "centroid":
                 row[1].errorbar(d["theta"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
-                                **{**kw, "label": f"{m} / {d['ref'].iloc[0]}"})
+                                **kw)
                 row[2].errorbar(d["theta"], d["bias"], yerr=1.96 * d["bias_se"],
-                                **{**kw, "label": f"{m} − {d['ref'].iloc[0]}"})
+                                **kw)
         if crlb is not None:
             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
             if not cb.empty:
@@ -409,7 +454,7 @@ def scaling(run, methods=None, ref="centroid_disc"):
     a2.set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg$\sqrt{\rm events}$]",
            title=r"(b) normalised resolution (lines: CRLB)" if _has(s, "theta0")
            else r"(b) normalised resolution (line: $\Theta_0$)")
-    extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=m)
+    extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=mlabel(m))
              for m in ms]
     h = [Line2D([], [], color=pcolor(p), lw=2, label=plabel(p)) for p in _pitches(s)] + extra
     fig.tight_layout(rect=(0, 0.1, 1, 1))
@@ -423,15 +468,16 @@ CRLB_KIND_MARKERS = {"centroid": "s", "emd_sliced": "o", "emd_exact": "D", "emd_
 
 
 @figure("crlb")
-def crlb(run, methods=None, theta=None):
+def crlb(run, methods=None, theta=None, sources=None):
     """Theta = sigma*sqrt(N) vs N against the Cramer-Rao bound, like for like. One row per pitch;
     left: continuous readout (true r_xy), right: discrete (cell hops). Horizontal line: the CRLB
     of that readout (results/crlb/crlb.csv, python -m dirreco.fisher); right axis: efficiency
     eta = (CRLB/Theta)^2. Colour = estimator, solid/filled = split-half template, dashed/hollow =
-    large template (ref_mult > 1). Values below the bound at small N point to bias, not skill."""
+    large template (ref_mult > 1). Values below the bound at small N point to bias, not skill.
+    sources: {method: study} takes that method's rows from another run (_summary_with)."""
     import pandas as pd
     from .data import REPO
-    s = run.summary
+    s = _summary_with(run, run.summary, sources)
     th = s["theta_true"].iloc[0] if theta is None else float(theta)
     s = s[np.isclose(s["theta_true"], th)]
     ms = _methods(s, methods)
@@ -475,7 +521,7 @@ def crlb(run, methods=None, theta=None):
     for ax in axes[-1]:
         ax.set_xlabel(r"usable events $N$")
     h = [Line2D([], [], color=CRLB_KIND_COLORS.get(kind(m), "#7f7f7f"), marker=CRLB_KIND_MARKERS.get(kind(m), "v"),
-                ls="--" if mult(m) > 1 else "-", mfc="white" if mult(m) > 1 else None, label=m) for m in ms]
+                ls="--" if mult(m) > 1 else "-", mfc="white" if mult(m) > 1 else None, label=mlabel(m)) for m in ms]
     h.append(Line2D([], [], color="#52514e", lw=1.4, label="CRLB (readout of the column)"))
     fig.suptitle(rf"Efficiency vs the Cramer-Rao bound, $\theta_{{\rm true}} = {th:g}^\circ$", y=1.0)
     fig.tight_layout(rect=(0, 0.06, 1, 0.99))
@@ -583,7 +629,7 @@ def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
                 c = PITCH_KIND_COLORS.get(k, "#7f7f7f")
                 ax.errorbar(d["pitch_mm"], y, yerr=[y - lo, hi - y], color=c, marker=PITCH_KIND_MARKERS.get(k, "v"),
                             ms=5, lw=1.7, capsize=2, ls="--" if big else "-", mfc="white" if big else c, mew=1.4,
-                            label=m)
+                            label=mlabel(m))
             ax.set(xscale="log", yscale="log")
             for axis in (ax.xaxis, ax.yaxis):  # plain numbers, not 1.7x10^0
                 axis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
@@ -606,7 +652,7 @@ def pitch(run, methods=None, N=None, sources=None, per="usable", n_boot=1000):
                     h.append(hh)
                     lab.append(ll)
         if per == "ratio":
-            bl = "centroid_cont" if ro == "continuous" else "centroid_disc"
+            bl = mlabel("centroid_cont" if ro == "continuous" else "centroid_disc")
         else:
             bl = ("CRLB / $\\sqrt{\\epsilon}$" if per == "exposure" else "CRLB") + \
                  (" (cell-hop $\\geq$ 50 mm, continuous below)" if ro == "discrete" else " (continuous)")
@@ -692,7 +738,7 @@ def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0)
     rows = [("sigma", r"$\sigma_\theta$ [deg]"), ("bias", r"bias [deg]"),
             ("rmse", r"RMSE about $\theta_{\rm true}$ [deg]"),
             ("hit", rf"fraction $|\hat\theta| \geq {window:g}^\circ$"),
-            ("outlier", rf"outliers: $|{{\rm res}}| > 3\sigma$({ref})")]
+            ("outlier", rf"outliers: $|{{\rm res}}| > 3\sigma$(centroid)")]
     fig, axes = plt.subplots(len(rows), len(ths), figsize=(4.6 * len(ths), 3.0 * len(rows)),
                              sharex=True, sharey="row", squeeze=False)
     lines = [(m, *_scan_base(m)) for m in ms] + [(ref, "centroid", "full"), (f"{ref}_clip", "centroid", "window")]
@@ -721,11 +767,11 @@ def scan_window(run, pitch=None, methods=None, ref="centroid_cont", window=15.0)
                 ax.set_ylabel(ylab)
             if i == len(rows) - 1:
                 ax.set_xlabel(r"usable events $N$")
-    h = [Line2D([], [], color=SCAN_COLORS.get(b, "#7f7f7f"), marker=SCAN_MARKERS.get(b, "o"), lw=2, label=b)
+    h = [Line2D([], [], color=SCAN_COLORS.get(b, "#7f7f7f"), marker=SCAN_MARKERS.get(b, "o"), lw=2, label=SCAN_LABELS.get(b, b))
          for b in dict.fromkeys(_scan_base(m)[0] for m in ms)]
-    h += [Line2D([], [], color="#1f1f1f", marker="s", lw=2, label=ref),
+    h += [Line2D([], [], color="#1f1f1f", marker="s", lw=2, label=mlabel(ref)),
           Line2D([], [], color="#1f1f1f", marker="s", mfc="white", ls="--", lw=1.6,
-                 label=rf"{ref} clipped to $\pm{window:g}^\circ$"),
+                 label=mlabel(ref) + rf" clipped to $\pm{window:g}^\circ$"),
           Line2D([], [], color="#52514e", lw=2, label="full-circle search (5° + 1° zoom)"),
           Line2D([], [], color="#52514e", lw=1.6, ls="--", label=rf"$\pm{window:g}^\circ$ window search")]
     K = int(s["K"].min())
@@ -774,7 +820,7 @@ def solver(run, pairs=(("emd_exact_full", "emd_sliced_full"), ("emd_sinkhorn_ful
         ax.axhline(1.0, color="#52514e", lw=1.2)
         ax.set_xscale("log")
         ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-        ax.set(xlabel=r"usable events $N$", title=f"{a} / {b}")
+        ax.set(xlabel=r"usable events $N$", title=f"{mlabel(a, short=True)} / {mlabel(b, short=True)}")
         ax.legend(fontsize=8.5)
     axes[0, 0].set_ylabel(r"$\sigma_\theta$ ratio, paired (95% CI)")
     th = ", ".join(f"{x:g}" for x in sorted(src.trials["theta_true"].unique()))
@@ -797,7 +843,7 @@ def smearing(run, methods=None):
             sub = s[(s.pitch_mm == p) & (s.method == m)].sort_values(xcol)
             mk, ls = STYLES[i % len(STYLES)]
             ax.errorbar(sub[xcol], sub["sigma"], yerr=sub["sigma_err"], marker=mk, ls=ls,
-                        color=f"C{i}", ms=5, lw=1.8, capsize=2, label=m)
+                        color=f"C{i}", ms=5, lw=1.8, capsize=2, label=mlabel(m))
         ax.axhline(1.0, color="gray", ls=":", lw=1.2)
         ax.set(title=plabel(p), xlabel=r"position smearing $\sigma_{\rm smear}$ [mm]")
     axes[0][0].set_ylabel(r"$\sigma_\theta$ [deg]")
@@ -901,7 +947,7 @@ def landscape(run, methods=None, N=None, trials=0):
             tied = ((Lm.loss == mins).groupby(Lm.trial).sum() > 1).mean()
             mk, ls = STYLES[i % len(STYLES)]
             ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8,
-                    label=f"{m} (ties {tied:.0%})")
+                    label=f"{mlabel(m)} (ties {tied:.0%})")
             ax.fill_between(mu.index, y - e, y + e, color=f"C{i}", alpha=0.15)
             for t in sorted(Lm.trial.unique())[:trials]:
                 c = Lm[Lm.trial == t].sort_values("phi")
@@ -950,10 +996,10 @@ def bin_scan(run, ref="centroid_cont", extra=()):
                     th = float(sn[sn.method == m].Theta.iloc[0])
                     ax.plot(float(specs[m].get("bin_mm") or p), (th_ref / th) ** 2, ls="none",
                             marker="osD^v"[k % 5], mfc="none", color=f"C{j}", ms=9,
-                            label=m if j == 0 else None)
+                            label=mlabel(m) if j == 0 else None)
         ax.axvline(p, color="gray", ls=":", lw=1)
         ax.set(xscale="log", title=plabel(p), xlabel="FND bin width [mm]")
-    axes[0][0].set_ylabel(rf"$(\Theta_{{\rm {ref.replace('_', ' ')}}}/\Theta_{{\rm FND}})^2$")
+    axes[0][0].set_ylabel(r"$(\Theta_{\rm centroid}/\Theta_{\rm FND})^2$")
     axes[0][0].legend(fontsize=8)
     fig.tight_layout()
     return fig
@@ -989,8 +1035,9 @@ def hits(run=None, pitches=(150, 50, 5), n_events=40, width=450.0):
 
 
 # ----------------------------------------------------------------------------- driver
-def make_plots(run, only=None, **overrides):
-    """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir."""
+def make_plots(run, only=None, formats=("png",), **overrides):
+    """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir, once per
+    file format in `formats` (png, pdf, ...)."""
     entries = list(run.config.get("plots", []))
     if only:
         entries = [e for e in entries if only in (e["figure"], e.get("name"))] or [{"figure": only}]
@@ -1007,8 +1054,9 @@ def make_plots(run, only=None, **overrides):
         except Exception as exc:  # keep going; one bad figure should not block the rest
             print(f"[plot] {name}: FAILED ({type(exc).__name__}: {exc})")
             continue
-        fig.savefig(run.plot_dir / f"{name}.png", bbox_inches="tight")
+        for fmt in formats:
+            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight")
+            out.append(run.plot_dir / f"{name}.{fmt}")
+            print(f"[plot] {out[-1]}")
         plt.close(fig)
-        out.append(run.plot_dir / f"{name}.png")
-        print(f"[plot] {out[-1]}")
     return out

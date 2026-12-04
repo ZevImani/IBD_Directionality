@@ -99,9 +99,11 @@ plots:
 - figure: crlb
   name: crlb_th0
   theta: 0
+  sources: {fnd_parab: paper_main_fnd}
 - figure: crlb
   name: crlb_th30
   theta: 30
+  sources: {fnd_parab: paper_main_fnd}
 - figure: capacity
   name: capacity_cont
   methods:
@@ -110,6 +112,7 @@ plots:
   - emd_sliced_t20
   - emd_exact
   ref: centroid_cont
+  sources: {fnd_parab: paper_main_fnd}
 - figure: capacity
   name: capacity_disc
   methods:
@@ -117,6 +120,7 @@ plots:
   - emd_sliced_disc
   - emd_sliced_disc_t20
   ref: centroid_disc
+  sources: {fnd_parab: paper_main_fnd}
 - figure: pitch
   name: pitch_eta
   N: [100, 1000, 10000]

@@ -54,6 +54,7 @@ python run.py configs/smoke.yaml --jobs 4      # ~30 s, every method, sanity che
 python run.py configs/scaling.yaml --jobs 16   # a full study -> results/studies/scaling/
 python plot.py scaling                         # re-plot the latest scaling run
 python plot.py legacy:capacity_exposure        # plot Max's original tables with the same code
+python plot.py paper_main --format png,pdf      # also write vector PDFs (e.g. for the paper)
 ```
 
 `run.py` overrides: `--K`, `--pitch 50,5`, `--N 1000,5000`, `--n-total ...`, `--methods a,b`,

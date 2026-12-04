@@ -6,6 +6,7 @@
     python plot.py legacy:capacity_exposure        # Max's tables -> results/plots/legacy_capacity_exposure/
     python plot.py capacity_exposure --figure capacity --methods fnd_parab,emd_paired --ref centroid_disc
     python plot.py data --figure hits              # figures that only need the dataset
+    python plot.py paper_main --format png,pdf --out DIR   # vector copies for the paper
 
 Legacy keys: capacity_exposure scaling emd_sparsity phase_space dense_kink smearing fnd_refine angle_sweep
 Figures: capacity exposure methods angle pitch scan_window solver scaling crlb smearing phase3d full360 pair landscape hits
@@ -24,6 +25,7 @@ def main():
     ap.add_argument("--method", help="single method (phase3d/full360)")
     ap.add_argument("--ref", help="reference method drawn dotted")
     ap.add_argument("--out", help="output directory (default: <run>/plots)")
+    ap.add_argument("--format", default="png", help="comma list of file formats, e.g. png,pdf (default png)")
     a = ap.parse_args()
 
     if a.source == "data":
@@ -34,7 +36,7 @@ def main():
             run.plot_dir = Path(a.out)
     plots.make_plots(run, only=a.figure,
                      methods=a.methods.split(",") if a.methods else None,
-                     method=a.method, ref=a.ref)
+                     method=a.method, ref=a.ref, formats=a.format.split(","))
 
 
 if __name__ == "__main__":

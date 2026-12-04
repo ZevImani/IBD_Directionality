@@ -19,6 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import matplotlib.ticker  # noqa: E402,F401
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 
 from .data import wrap  # noqa: E402
 
@@ -853,20 +854,97 @@ def smearing(run, methods=None):
 
 
 @figure("phase3d")
-def phase3d(run, method="centroid_disc"):
-    """3D surface log sigma_theta(dx, N) for one method."""
+def phase3d(run, method="centroid_disc", overlay=None):
+    """3D surface log sigma_theta(dx, N) for one method. `overlay` draws a second method on the
+    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open."""
     s = run.summary
-    s = s[(s.method == method) & (s["theta_true"] == s["theta_true"].iloc[0])]
-    pv = s.pivot_table(index="N", columns="pitch_mm", values="sigma").dropna(how="all").dropna(axis=1, how="all")
+    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
+
+    def grid(m):
+        return s[s.method == m].pivot_table(index="N", columns="pitch_mm", values="sigma")
+
+    pv = grid(method).dropna(how="all").dropna(axis=1, how="all")
     X, Y = np.meshgrid(np.log10(pv.columns.values), np.log10(pv.index.values))
     fig = plt.figure(figsize=(9, 8))
     ax = fig.add_subplot(111, projection="3d")
-    surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k", alpha=0.9)
+    surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k",
+                           alpha=0.6 if overlay else 0.9)   # mplot3d does not depth-sort artists
+    title = rf"$\sigma_\theta(\Delta x, N)$: {method}"
+    if overlay:
+        po = grid(overlay).reindex(index=pv.index, columns=pv.columns)
+        ax.plot_wireframe(X, Y, np.log10(po.values), color="tab:red", lw=0.9)
+        ax.legend(handles=[Patch(facecolor=plt.cm.viridis(0.6), edgecolor="k", label=method),
+                           Line2D([], [], color="tab:red", lw=0.9, label=overlay)],
+                  loc="upper left", fontsize=9)
+        title = rf"$\sigma_\theta(\Delta x, N)$: {method} (surface) vs {overlay} (wireframe)"
     ax.view_init(elev=24, azim=-215)
+    ax.zaxis.labelpad = 10                       # clear of the z tick labels
     ax.set(xlabel=r"$\log_{10}\Delta x$ [mm]", ylabel=r"$\log_{10}N$", zlabel=r"$\log_{10}\sigma_\theta$ [deg]",
-           title=rf"$\sigma_\theta(\Delta x, N)$: {method}")
+           title=title)
     fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08,
                  label=r"$\log_{10}\sigma_\theta$ [deg]")
+    return fig
+
+
+@figure("phase3d_edge")
+def phase3d_edge(run, method="centroid_disc", tilt=10.0):
+    """Flatness check for the phase3d sheet: fit the plane log sigma = a + b log dx + c log N to
+    every grid point of `method`, then show the surface nearly edge-on in orthographic projection,
+    once looking along the plane's N direction (the N rows stack up; what is left is the shape in dx)
+    and once along its dx direction (the dx columns stack up). The fitted plane is the red wireframe:
+    a flat sheet lies on it. tilt: degrees the eye is raised above the plane (0 = exactly edge-on);
+    deviations from the plane keep their full scale on the z axis at any small tilt."""
+    s = run.summary
+    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
+    pv = (s[s.method == method].pivot_table(index="N", columns="pitch_mm", values="sigma")
+          .dropna(how="all").dropna(axis=1, how="all"))
+    X, Y = np.meshgrid(np.log10(pv.columns.values), np.log10(pv.index.values))
+    Z = np.log10(pv.values)
+    ok = np.isfinite(Z)
+    A = np.c_[np.ones(ok.sum()), X[ok], Y[ok]]
+    (a, b, c), *_ = np.linalg.lstsq(A, Z[ok], rcond=None)
+    P = a + b * X + c * Y
+    rms = np.sqrt(np.mean((Z[ok] - P[ok]) ** 2))
+    d = s[s.method == method]
+    stat = np.median(np.log10(1 + d["sigma_err"] / d["sigma"]))
+    lim = [(X.min(), X.max()), (Y.min(), Y.max()), (np.nanmin([Z, P]), np.nanmax([Z, P]))]
+    box = np.array([4.0, 4.0, 3.0])
+    span = np.array([hi - lo for lo, hi in lim])
+
+    normal = np.array([-b, -c, 1.0]) * span / box             # plane normal in box units, pointing up
+    normal /= np.linalg.norm(normal)
+
+    def eye(direction):
+        """(elev, azim) of a view along an in-plane data direction, raised `tilt` degrees off the
+        plane, with mplot3d's per-axis box scaling (axes span `box` units)."""
+        v = -np.asarray(direction, float) * box / span      # eye on the low-dx / low-N side
+        v = np.cos(np.radians(tilt)) * v / np.linalg.norm(v) + np.sin(np.radians(tilt)) * normal
+        return np.degrees(np.arctan2(v[2], np.hypot(v[0], v[1]))), np.degrees(np.arctan2(v[1], v[0]))
+
+    views = [((0, 1, c), "y", r"looking along $N$: the 15 $N$ rows stack up", r"$\log_{10}N$ (into the page)"),
+             ((1, 0, b), "x", r"looking along $\Delta x$: the 12 pitches stack up",
+              r"$\log_{10}\Delta x$ (into the page)")]
+    fig = plt.figure(figsize=(13, 6.2))
+    for i, (direction, hidden, label, hidden_label) in enumerate(views):
+        ax = fig.add_subplot(1, 2, i + 1, projection="3d")
+        ax.set_proj_type("ortho")
+        ax.set_box_aspect(box)
+        ax.plot_surface(X, Y, Z, cmap="viridis", lw=0.4, edgecolors="k", alpha=0.75)
+        ax.plot_wireframe(X, Y, P, color="tab:red", lw=0.8)
+        ax.set_xlim(*lim[0]); ax.set_ylim(*lim[1]); ax.set_zlim(*lim[2])
+        ax.view_init(*eye(direction))
+        ax.set(xlabel=r"$\log_{10}\Delta x$ [mm]", ylabel=r"$\log_{10}N$", zlabel=r"$\log_{10}\sigma_\theta$ [deg]")
+        getattr(ax, f"set_{hidden}ticklabels")([])           # the foreshortened axis: labels would pile up
+        getattr(ax, f"set_{hidden}label")(hidden_label, fontsize=9)
+        ax.set_title(label, fontsize=10.5)
+    fig.legend(handles=[Patch(facecolor=plt.cm.viridis(0.6), edgecolor="k", label=f"{method} (data)"),
+                        Line2D([], [], color="tab:red", lw=0.9,
+                               label=rf"plane fit: $\log_{{10}}\sigma_\theta = {a:.2f} {b:+.3f}\,\log_{{10}}\Delta x "
+                                     rf"{c:+.3f}\,\log_{{10}}N$")],
+               loc="lower center", ncol=2, fontsize=9.5)
+    fig.suptitle(rf"Is the $\sigma_\theta(\Delta x, N)$ sheet flat? {method}: rms residual from the plane "
+                 rf"{rms:.3f} dex (median statistical error {stat:.3f} dex)", y=0.97)
+    fig.subplots_adjust(left=0.02, right=0.97, bottom=0.1, top=0.9, wspace=0.08)
     return fig
 
 
@@ -1054,8 +1132,10 @@ def make_plots(run, only=None, formats=("png",), **overrides):
         except Exception as exc:  # keep going; one bad figure should not block the rest
             print(f"[plot] {name}: FAILED ({type(exc).__name__}: {exc})")
             continue
+        # A 3D axes' tight bbox leaves out its z label (matplotlib 3.7), so "tight" cropped it off.
+        zlabels = [a.zaxis.label for a in fig.axes if hasattr(a, "zaxis")]
         for fmt in formats:
-            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight")
+            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight", bbox_extra_artists=zlabels or None)
             out.append(run.plot_dir / f"{name}.{fmt}")
             print(f"[plot] {out[-1]}")
         plt.close(fig)

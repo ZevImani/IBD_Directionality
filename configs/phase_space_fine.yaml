@@ -1,0 +1,42 @@
+# sigma_theta over the (pitch, N) plane at paper quality: the K = 200 successor of phase_space
+# (K = 5, retired as exploratory 2026-11-28), on a finer grid, with an unbinned point-cloud
+# estimator added. Feeds the paper's 3D phase-space figure (Fig. 6 in the 2026-12-03 draft).
+#   python run.py configs/phase_space_fine.yaml --jobs N
+#   sbatch slurm/phase_space_fine.sh
+#
+# Grid: 12 pitches x 15 N (~4 N per decade), theta_true = 0 only; phase_space had 8 x 8. It
+#   contains every paper_main pitch and N (100-10k), so points can be cross-checked against it.
+#   Pitches divide the 450 mm face, so FND's histogram bin equals the pitch, except at 100 mm
+#   (G = 4, 112.5 mm bins, as in paper_main). Pitches like 7, 35, 70 or 200 mm would not.
+#   N = 500k is skipped where the usable pool is < 2N (150 mm: 691k usable).
+# Methods:
+#   - centroid_disc is the surface in the paper figure; centroid_cont is its unbinned twin.
+#   - emd_sliced is the unbinned point-cloud OT estimator: sliced W1 on the true displacement
+#     clouds, split-half template, full-circle zoom search. Settings are paper_main's, so the
+#     two runs are the same estimator. Pitch enters it only through the usable cut |r| > dx/sqrt(2),
+#     as for centroid_cont (README EMD notes, "Readout"). device: cuda runs the same loss in torch
+#     (selftest_emd, 1.8e-15 mm): measured 2026-12-03 on a MIG 3g.20gb slice (job 65960266), one
+#     estimate takes 0.029 s at N = 10k, 0.215 s at 100k, 1.16 s at 500k, against 0.56 / 6.3 s on
+#     one CPU core. So it runs to N = 500k like the centroids (no max_N).
+#   - FND: fnd_parab as in paper_main (phase_space used argmin, whose 1-deg grid sets a floor
+#     at large N). Same limits as phase_space: G <= 450 (pitch >= 1 mm) and N <= 100k.
+# seed 17: unused by any other study.
+name: phase_space_fine
+seed: 17
+sweep:
+  pitch_mm: [0.5, 1, 2, 3, 5, 10, 15, 25, 50, 75, 100, 150]
+  N: [100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 50000, 100000, 200000, 500000]
+  K: 200
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  centroid_disc: {type: centroid, discrete: true}
+  fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic, min_pitch: 1, max_grid: 450, max_N: 100000}
+  emd_sliced:    {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, device: cuda}
+plots:
+  - {figure: phase3d, method: centroid_disc}                               # the paper figure
+  - {figure: phase3d, method: centroid_disc, overlay: emd_sliced, name: phase3d_emd_overlay}
+  - {figure: phase3d, method: centroid_cont, overlay: emd_sliced, name: phase3d_cont_emd}
+  - {figure: phase3d, method: emd_sliced, name: phase3d_emd}
+  - {figure: phase3d, method: fnd_parab, name: phase3d_fnd}
+  - {figure: phase3d_edge, method: centroid_disc}                          # flatness: near edge-on views + plane fit
+  - {figure: phase3d_edge, method: emd_sliced, name: phase3d_edge_emd}

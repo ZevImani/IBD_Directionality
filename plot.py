@@ -9,7 +9,7 @@
     python plot.py paper_main --format png,pdf --out DIR   # vector copies for the paper
 
 Legacy keys: capacity_exposure scaling emd_sparsity phase_space dense_kink smearing fnd_refine angle_sweep
-Figures: capacity exposure methods angle pitch scan_window solver scaling crlb smearing phase3d full360 pair landscape hits
+Figures: capacity exposure methods angle pitch scan_window solver scaling crlb smearing phase3d phase3d_edge full360 pair landscape hits
 """
 import argparse
 from pathlib import Path

@@ -1,0 +1,84 @@
+name: phase_space_fine
+seed: 17
+sweep:
+  pitch_mm:
+  - 0.5
+  - 1
+  - 2
+  - 3
+  - 5
+  - 10
+  - 15
+  - 25
+  - 50
+  - 75
+  - 100
+  - 150
+  N:
+  - 100
+  - 200
+  - 300
+  - 500
+  - 1000
+  - 2000
+  - 3000
+  - 5000
+  - 10000
+  - 20000
+  - 30000
+  - 50000
+  - 100000
+  - 200000
+  - 500000
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_parab:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+    min_pitch: 1
+    max_grid: 450
+    max_N: 100000
+  emd_sliced:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    device: cuda
+plots:
+- figure: phase3d
+  method: centroid_disc
+- figure: phase3d
+  method: centroid_disc
+  overlay: emd_sliced
+  name: phase3d_emd_overlay
+- figure: phase3d
+  method: centroid_cont
+  overlay: emd_sliced
+  name: phase3d_cont_emd
+- figure: phase3d
+  method: emd_sliced
+  name: phase3d_emd
+- figure: phase3d
+  method: fnd_parab
+  name: phase3d_fnd
+- figure: phase3d_edge
+  method: centroid_disc
+- figure: phase3d_edge
+  method: emd_sliced
+  name: phase3d_edge_emd

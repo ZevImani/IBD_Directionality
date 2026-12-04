@@ -65,3 +65,8 @@ overleaf/
 
 # ---- Claude Code: personal overrides stay local ----
 .claude/settings.local.json
+
+# ---- Local only: correspondence, bundles prepared for sharing (copies of results/ and ldm/), replot console logs ----
+emails/
+emd_paper_share/
+results/replot_logs/

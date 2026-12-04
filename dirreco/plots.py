@@ -1133,9 +1133,11 @@ def make_plots(run, only=None, formats=("png",), **overrides):
             print(f"[plot] {name}: FAILED ({type(exc).__name__}: {exc})")
             continue
         # A 3D axes' tight bbox leaves out its z label (matplotlib 3.7), so "tight" cropped it off.
+        # bbox_extra_artists replaces the default list (suptitle, fig.legend), so extend that list.
         zlabels = [a.zaxis.label for a in fig.axes if hasattr(a, "zaxis")]
+        extra = fig.get_default_bbox_extra_artists() + zlabels if zlabels else None
         for fmt in formats:
-            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight", bbox_extra_artists=zlabels or None)
+            fig.savefig(run.plot_dir / f"{name}.{fmt}", bbox_inches="tight", bbox_extra_artists=extra)
             out.append(run.plot_dir / f"{name}.{fmt}")
             print(f"[plot] {out[-1]}")
         plt.close(fig)

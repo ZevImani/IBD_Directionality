@@ -149,7 +149,7 @@ ratio 1.03; 60 epochs reached 1.02.
 sbatch cnn/submit_train.sh --pitch 150 --name p150_cont                                  # one model per pitch
 sbatch cnn/submit_train.sh --pitch 150 --representation discrete --name p150_disc
 sbatch -t 0-08:00 cnn/submit_train.sh --pitch 5 --name p5_cont  # 81x81 images: ~5 h, ~60 GB GPU (est.)
-sbatch cnn/submit_train.sh --resume cnn/checkpoints/p50_e60/last.pt
+sbatch cnn/submit_train.sh --resume cnn/checkpoints/<name>/last.pt  # continue a run stopped at its time limit
 
 python cnn/plot_loss.py cnn/checkpoints/p50_e60                 # -> training.png
 python run.py configs/cnn_capacity.yaml --jobs 1                # CNN vs centroid / FND
@@ -157,7 +157,9 @@ python run.py configs/cnn_capacity.yaml --jobs 1                # CNN vs centroi
 
 Always pass `--name p<pitch>_<cont|disc>`. Without it, `train.py` uses `<arch>_p<pitch>_<representation>`, which no config refers to.
 
-### Checkpoints (`cnn/checkpoints/`, untracked, ~550 MB each)
+### Checkpoints (`cnn/checkpoints/`, untracked, ~270 MB each)
+
+Only `best.pt` is kept: the `last.pt` of these finished runs was deleted on 2026-12-08 to free space, so none of them can be resumed.
 
 | Name | Pitch | Readout | Epochs | Used by |
 |---|---|---|---|---|

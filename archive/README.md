@@ -9,7 +9,7 @@ Nothing here is used by the new pipeline (`run.py` / `plot.py` / `dirreco/`). It
 | `docs/` | Max's own READMEs (`.md` current, `.txt` Colab-era) | yes |
 | `audit/` | `audit_kinematics_output.txt` (CRLB / cut audit), `w1_audit_output.txt` (EMD audit; Parts 2–4 invalid, unpaired data) | yes |
 | `logs/` | stdout of Max's mtc-b runs that produced `results/legacy_tables/` | no (maintainer's copy only) |
-| `tarballs/` | As received from mtc-b: `paperC_zev_claude_pkg.tar.gz` (Max's scripts), `fid_arrays.tar.xz` (= `dataset/`) | no (maintainer's copy only) |
+| `tarballs/` | As received from mtc-b: `paperC_zev_claude_pkg.tar.gz` (Max's scripts), `fid_arrays.tar.xz` (= `dataset/`; deleted 2026-12-08 as a duplicate, rebuild with `tar -cJf fid_arrays.tar.xz -C dataset fid_vertices.npy fid_captures.npy`) | no (maintainer's copy only) |
 
 The old scripts still run from `archive/code/`. They read their inputs from the current directory, which needs three symlinks. Git doesn't track these symlinks, so a fresh clone has to create them first:
 

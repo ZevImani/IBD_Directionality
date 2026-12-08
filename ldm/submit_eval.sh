@@ -2,7 +2,7 @@
 # Full evaluation of a trained generator: sample -> evaluate.py -> closure test (real vs generated).
 # Run with bash (NOT sbatch) from anywhere; it submits two chained jobs:
 #   bash ldm/submit_eval.sh                                                  # defaults below
-#   bash ldm/submit_eval.sh logs/<run>/checkpoints/epoch=000113.ckpt e113    # another checkpoint
+#   bash ldm/submit_eval.sh logs/<run>/checkpoints/<ckpt>.ckpt <tag>         # another checkpoint (ibd-ddpm keeps epoch=000137 and last)
 #   N=2000000 SAMPLE_ARGS="--ddim-steps 0 --seed 1" bash ldm/submit_eval.sh \
 #       logs/2026-11-17T00-25-22_ibd-ddpm/checkpoints/epoch=000137.ckpt e137_ddpm   # ancestral sampler
 # Sampler: DDIM-1000 (eta 0, starts at t = 998; sample.py default) unless SAMPLE_ARGS says otherwise.

@@ -33,7 +33,7 @@ On FASRC (iaifi_lab members), link the shared copy into the repo:
 ln -s /n/holylabs/LABS/iaifi_lab/Lab/emd_paper_dataset dataset
 ```
 
-Off the cluster, ask the maintainer for `fid_arrays.tar.xz` and unpack it into `dataset/`.
+Off the cluster, ask the maintainer for `fid_vertices.npy` and `fid_captures.npy` (~460 MB) and put them in `dataset/`.
 
 **3. What's in git.** Code, configs, Slurm scripts, docs, Max's original tables (`results/legacy_tables/`), and, for each study, its figures plus `summary.csv`, `config.yaml` and `run.log`.
 

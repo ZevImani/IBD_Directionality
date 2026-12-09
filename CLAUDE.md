@@ -31,14 +31,14 @@ python plot.py <study>                           # re-plot from logs/ (needs tri
 A change that alters numbers needs an equivalence check or a rerun of every study it affects. State which in the commit message.
 
 ## Results and git
-- What's tracked: code, configs, Slurm scripts, docs, and per study `plots/*.png` plus `logs/{config.yaml,summary.csv,run.log}`. Not tracked: `trials.csv`, the dataset, weights, samples, Slurm `.out` files, and `overleaf/`.
+- What's tracked: code, configs, Slurm scripts, docs, and per study `plots/*.png` plus `logs/{config.yaml,summary.csv,run.log}`. Not tracked: `trials.csv`, the dataset, weights, samples, Slurm `.out` files, and the paper (`IBD_PaperC/`).
 - Don't delete or move `results/` folders without asking. Superseded runs, e.g. `ldm_closure_gen_e137` from before the sampler fix, are kept on purpose as records.
 - Paper numbers need **K ≥ 200 and full-circle `zoom` scans**. Older studies at K = 20–25 or with ±15° windows are exploratory.
 - One commit per logical change. Push only when the user says so.
 
 ## The paper draft
 - Discussing or editing Paper C (the draft text, its claims, figures or references) uses the `/paper` skill (`.claude/skills/paper/SKILL.md`). The paper's memory lives in `paper/`: `PAPER.md` (draft map and open issues), `REFERENCES.md` (one entry per bib key) and `LOG.md` (dated decisions and edits). Read those before answering, and update them before the session ends.
-- `overleaf/` (Max's uploads), `refs/` (downloaded papers), `paper/` and `.claude/skills/paper/` are gitignored: the paper and Claude's notes on it stay out of GitHub (Zev, 2026-12-08). Never edit Max's uploaded main file in place; the skill describes the working-copy rule.
+- The paper source is its own private repo, `IBD_PaperC/` (GitHub ZevImani/PaperC_IBD, synced to Overleaf), cloned here but gitignored, not a submodule. `refs/` (downloaded papers), `paper/` and `.claude/skills/paper/` are gitignored too: Claude's notes on the paper stay out of both GitHub repos (Zev, 2026-12-08). Edit only `zev_draft.tex` there; the skill and that repo's README give the rules.
 
 ## Docs style
 - READMEs hold the findings, with dates and job IDs (e.g. "2026-11-26, job 63795499"). When code changes a documented number or default, update that README in the same commit.

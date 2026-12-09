@@ -60,8 +60,8 @@ archive/code/review_deliverables
 *.out
 *.err
 
-# ---- Paper draft: lives on Overleaf (its own history) ----
-overleaf/
+# ---- Paper draft: its own git repo (GitHub ZevImani/PaperC_IBD, synced to Overleaf). Not a submodule ----
+IBD_PaperC/
 
 # ---- Claude Code: personal overrides stay local ----
 .claude/settings.local.json

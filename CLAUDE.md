@@ -36,6 +36,10 @@ A change that alters numbers needs an equivalence check or a rerun of every stud
 - Paper numbers need **K ≥ 200 and full-circle `zoom` scans**. Older studies at K = 20–25 or with ±15° windows are exploratory.
 - One commit per logical change. Push only when the user says so.
 
+## The paper draft
+- Discussing or editing Paper C (the draft text, its claims, figures or references) uses the `/paper` skill (`.claude/skills/paper/SKILL.md`). The paper's memory lives in `paper/`: `PAPER.md` (draft map and open issues), `REFERENCES.md` (one entry per bib key) and `LOG.md` (dated decisions and edits). Read those before answering, and update them before the session ends.
+- `overleaf/` (Max's uploads), `refs/` (downloaded papers), `paper/` and `.claude/skills/paper/` are gitignored: the paper and Claude's notes on it stay out of GitHub (Zev, 2026-12-08). Never edit Max's uploaded main file in place; the skill describes the working-copy rule.
+
 ## Docs style
 - READMEs hold the findings, with dates and job IDs (e.g. "2026-11-26, job 63795499"). When code changes a documented number or default, update that README in the same commit.
 - PNG names: no `plot_` prefix in this repo.

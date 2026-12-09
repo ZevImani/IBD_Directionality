@@ -70,3 +70,10 @@ overleaf/
 emails/
 emd_paper_share/
 results/replot_logs/
+
+# Reference papers (arXiv source + PDF), local only
+refs/
+
+# Paper C notes and the /paper skill (Claude memory for the draft), local only
+paper/
+.claude/skills/paper/

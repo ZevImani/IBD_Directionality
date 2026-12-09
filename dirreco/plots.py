@@ -55,7 +55,7 @@ def plabel(p):
 # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
 METHOD_LABELS = {
     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
-    "fnd_parab": "FND", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",

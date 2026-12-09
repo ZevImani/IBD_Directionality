@@ -1,0 +1,59 @@
+diff --git a/dirreco/methods/template.py b/dirreco/methods/template.py
+index e7ce810..1c6e50d 100644
+--- a/dirreco/methods/template.py
++++ b/dirreco/methods/template.py
+@@ -14,6 +14,10 @@ Common options (all scan methods):
+   refine: argmin    -- grid point with the smallest loss
+           parabolic -- 3-point parabolic vertex around the argmin ("Paper C")
+           sine      -- global fit L = a|sin((phi - phi0)/2)| + c (Gabe's CFND)
++          harmonic  -- phase of the first Fourier coefficient of L^2 over a full-circle scan.
++                       Finite counts add a constant to L^2, so E[L^2] = A sin^2((phi-phi0)/2) + B
++                       = const - (A/2) cos(phi - phi0); its phase is phi0 in closed form, with no
++                       fit and no argmin (ties don't arise). A flat loss returns the scan start.
+ """
+ import numpy as np
+ from scipy.optimize import curve_fit
+@@ -28,6 +32,16 @@ def _abs_sine(phi, a, phi0, c):
+     return a * np.abs(np.sin(np.radians(phi - phi0) / 2.0)) + c
+ 
+ 
++def _harmonic_phase(L, phis):
++    """Phase (deg) of the first Fourier coefficient of L^2 on a uniform full-circle grid,
++    i.e. the minimum of the best-fitting const - (A/2) cos(phi - phi0). Flat loss -> phis[0]."""
++    L2 = np.asarray(L, dtype=float) ** 2
++    if np.ptp(L2) == 0:
++        return float(phis[0])
++    t = np.radians(phis)
++    return float(np.degrees(np.arctan2(-(L2 * np.sin(t)).sum(), -(L2 * np.cos(t)).sum())))
++
++
+ def _rotations(x, y, phis):
+     """(len(phis), N) arrays of x, y rotated CCW by each phi."""
+     t = np.radians(phis)[:, None]
+@@ -82,12 +96,14 @@ class ScanMethod(Method):
+         self.phis = np.arange(lo, hi + step / 2.0, step, dtype=float)
+         self.step = float(step)
+         self.circular = abs(len(self.phis) * step - 360.0) < 1e-9
+-        if refine not in ("argmin", "parabolic", "sine"):
+-            raise ValueError(f"refine must be argmin|parabolic|sine, got {refine}")
++        if refine not in ("argmin", "parabolic", "sine", "harmonic"):
++            raise ValueError(f"refine must be argmin|parabolic|sine|harmonic, got {refine}")
+         self.refine = refine
++        if refine == "harmonic" and not self.circular:
++            raise ValueError("refine: harmonic needs a full-circle scan, e.g. [-180, 179, 1]")
+         self.zoom = None
+         if zoom is not None:
+-            if refine == "sine":
++            if refine in ("sine", "harmonic"):
+                 raise ValueError("zoom works with refine: argmin | parabolic")
+             self.zoom = (float(zoom[0]), float(zoom[1]))
+ 
+@@ -141,6 +157,8 @@ class ScanMethod(Method):
+         step = self.step if step is None else step
+         circular = self.circular if circular is None else circular
+         n = len(L)
++        if self.refine == "harmonic":
++            return _harmonic_phase(L, phis)
+         idx = _tied(L)
+         if idx is not None:
+             return self._refine_tied(L, phis, step, circular, idx)

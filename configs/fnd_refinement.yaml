@@ -1,0 +1,23 @@
+# FND minimum refinement at paper grade (2026-12-09): parabola (the paper's FND so far), the
+# published |sin| fit (Papers B and Yepez) and the harmonic phase of L^2, all on the SAME loss
+# curves (the engine computes one FND loss per sample and shares it). Same seed, sweep and K as
+# paper_main_fnd, so the draws are identical and fnd_parab must reproduce its rows exactly
+# (equivalence check). Replaces the exploratory fnd_refine (K = 25).
+#   python run.py configs/fnd_refinement.yaml --jobs 4     (CPU; 16 min on 4 cores, 2026-12-09)
+name: fnd_refinement
+seed: 15
+sweep:
+  pitch_mm: [150, 100, 50, 25, 10, 5, 1]
+  N: [100, 300, 1000, 3000, 10000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  centroid_disc: {type: centroid, discrete: true}
+  fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic}
+  fnd_sine:      {type: fnd, scan: [-180, 179, 1], refine: sine}
+  fnd_harm:      {type: fnd, scan: [-180, 179, 1], refine: harmonic}
+plots:
+  - {figure: capacity, name: capacity_cont, methods: [fnd_parab, fnd_sine, fnd_harm], ref: centroid_cont}
+  - {figure: capacity, name: capacity_disc, methods: [fnd_parab, fnd_sine, fnd_harm], ref: centroid_disc}

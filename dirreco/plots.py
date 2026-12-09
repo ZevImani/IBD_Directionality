@@ -1113,6 +1113,72 @@ def hits(run=None, pitches=(150, 50, 5), n_events=40, width=450.0):
 
 
 # ----------------------------------------------------------------------------- driver
+# ----------------------------------------------------------------------------- cellhop (kind: cellhop)
+CELLHOP_STYLE = {"centroid_disc": ("black", "o", "--"), "fnd_sine": ("#eb6834", "s", "-"),
+                 "fnd_parab": ("#b0b0b0", "s", ":"), "emd_sliced": ("#2a78d6", "D", "-")}
+
+
+CELLHOP_LABELS = {"centroid_disc": "cell centroid", "fnd_sine": r"FND ($|\sin|$ fit)",
+                  "fnd_parab": "FND (parabola)", "emd_sliced": r"sliced $W_1$ (8 projections)"}
+
+
+def _cellhop_rmse(t):
+    """RMSE pooled over directions, per (pitch, E, method, bank); failed draws (NaN) excluded."""
+    t = t[np.isfinite(t["theta_hat"])].copy()
+    t["e2"] = wrap(t["theta_hat"] - t["theta_true"]) ** 2
+    g = t.groupby(["pitch_mm", "N", "method", "bank"])["e2"].mean() ** 0.5
+    return g.rename("rmse").reset_index()
+
+
+def _cellhop_handles(methods):
+    h = []
+    for m in methods:
+        c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
+        h.append(Line2D([], [], color=c, marker=mk, ls=ls, label=CELLHOP_LABELS.get(m, METHOD_LABELS.get(m, m))))
+    h += [Line2D([], [], color="k", marker="o", ls="", label="reference bank 0"),
+          Line2D([], [], color="k", marker="o", mfc="none", ls="", label="reference bank 1")]
+    return h
+
+
+@figure("cellhop")
+def cellhop(run, pitches=(150, 50, 5), methods=None):
+    """kind: cellhop -- RMSE pooled over directions against incident count E, one panel per pitch.
+    Template methods: filled / hollow markers = reference bank 0 / 1."""
+    r = _cellhop_rmse(run.trials)
+    methods = methods or [m for m in CELLHOP_STYLE if m in set(r["method"])]
+    fig, axes = plt.subplots(1, len(pitches), figsize=(4.2 * len(pitches), 3.8), sharey=True)
+    for ax, p in zip(np.atleast_1d(axes), pitches):
+        for m in methods:
+            c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
+            for b, d in r[(r["pitch_mm"] == p) & (r["method"] == m)].groupby("bank"):
+                d = d.sort_values("N")
+                ax.plot(d["N"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
+        ax.set(xscale="log", yscale="log", title=plabel(p), xlabel="incident events $E$")
+    np.atleast_1d(axes)[0].set_ylabel(r"RMSE [deg]")
+    fig.legend(handles=_cellhop_handles(methods), loc="lower center", ncol=len(methods) + 2,
+               bbox_to_anchor=(0.5, -0.08), fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
+@figure("cellhop_pitch")
+def cellhop_pitch(run, E=10000, methods=None):
+    """kind: cellhop -- RMSE pooled over directions against pitch at one incident count E."""
+    r = _cellhop_rmse(run.trials)
+    r = r[r["N"] == E]
+    methods = methods or [m for m in CELLHOP_STYLE if m in set(r["method"])]
+    fig, ax = plt.subplots(figsize=(5.4, 4.0))
+    for m in methods:
+        c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
+        for b, d in r[r["method"] == m].groupby("bank"):
+            d = d.sort_values("pitch_mm")
+            ax.plot(d["pitch_mm"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
+    ax.set(xscale="log", xlabel=r"pitch $\Delta x$ [mm]", ylabel="RMSE [deg]", title=f"$E = {E:,}$")
+    ax.legend(handles=_cellhop_handles(methods), fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
 def make_plots(run, only=None, formats=("png",), **overrides):
     """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir, once per
     file format in `formats` (png, pdf, ...)."""

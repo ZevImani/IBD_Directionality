@@ -62,7 +62,7 @@ def summarize(trials):
     """
     t = trials.copy()
     t["res"] = wrap(t["theta_hat"] - t["theta_true"])
-    keys = [c for c in t.columns if c not in ("trial", "theta_hat", "res")]
+    keys = [c for c in t.columns if c not in ("trial", "theta_hat", "res", "n_use")]  # n_use: per-draw (cellhop)
     s = t.groupby(keys, dropna=False, sort=True)["res"].apply(_stats).unstack().reset_index()
     s["K"] = s["K"].astype(int)
     s["mean"] = wrap(s["theta_true"] + s["bias"])

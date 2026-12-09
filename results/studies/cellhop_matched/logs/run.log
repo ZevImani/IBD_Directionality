@@ -1,0 +1,28 @@
+[14:16:28] Started 2026-12-09T14:16:28 on holy8a24302.rc.fas.harvard.edu | slurm job 697917 | python 3.8.12, numpy 1.24.4 | run.py configs/cellhop_matched.yaml --jobs 4
+[14:16:29] git 6aff7f44f4e69e1795f83ec07804c693012f9ea1 (main, DIRTY: 5 tracked file(s) changed outside results/: README.md, dirreco/methods/template.py, dirreco/plots.py, dirreco/results.py, run.py; diff in logs/git_diff_20261209T141628.patch)
+[14:16:31] 8,999,997 events, 8,999,997 finite, cohort r_perp <= 225 mm keeps 99.9743% | reference 5,398,562, test 1,799,543 | 21 (pitch, E) tasks x 7 directions x K=50 | methods: centroid_disc, fnd_sine, fnd_parab, emd_sliced | jobs=4
+[14:16:40] (1/21) dx=50 E=10000: H=6 (13x13), eff=0.8179 (9.7s)
+[14:16:47] (2/21) dx=25 E=10000: H=10 (21x21), eff=0.9444 (16.7s)
+[14:16:48] (3/21) dx=75 E=10000: H=4 (9x9), eff=0.6826 (7.9s)
+[14:16:55] (4/21) dx=100 E=10000: H=4 (9x9), eff=0.5688 (8.0s)
+[14:16:56] (5/21) dx=150 E=10000: H=3 (7x7), eff=0.4131 (7.5s)
+[14:17:50] (6/21) dx=10 E=10000: H=24 (49x49), eff=0.9903 (79.5s)
+[14:18:01] (7/21) dx=25 E=1000: H=10 (21x21), eff=0.9444 (10.9s)
+[14:18:05] (8/21) dx=50 E=1000: H=6 (13x13), eff=0.8179 (3.7s)
+[14:18:07] (9/21) dx=75 E=1000: H=4 (9x9), eff=0.6826 (2.3s)
+[14:18:09] (10/21) dx=10 E=1000: H=24 (49x49), eff=0.9903 (73.7s)
+[14:18:10] (11/21) dx=100 E=1000: H=4 (9x9), eff=0.5688 (2.3s)
+[14:18:11] (12/21) dx=150 E=1000: H=3 (7x7), eff=0.4131 (1.8s)
+[14:19:25] (13/21) dx=10 E=100: H=24 (49x49), eff=0.9903 (74.2s)
+[14:19:36] (14/21) dx=25 E=100: H=10 (21x21), eff=0.9444 (10.2s)
+[14:19:39] (15/21) dx=50 E=100: H=6 (13x13), eff=0.8179 (3.2s)
+[14:19:41] (16/21) dx=75 E=100: H=4 (9x9), eff=0.6826 (1.7s)
+[14:19:42] (17/21) dx=100 E=100: H=4 (9x9), eff=0.5688 (1.7s)
+[14:19:44] (18/21) dx=150 E=100: H=3 (7x7), eff=0.4131 (1.2s)
+[14:20:06] (19/21) dx=5 E=10000: H=46 (93x93), eff=0.9975 (215.3s)
+[14:20:16] (20/21) dx=5 E=1000: H=46 (93x93), eff=0.9975 (200.2s)
+[14:21:16] (21/21) dx=5 E=100: H=46 (93x93), eff=0.9975 (186.3s)
+[14:21:16] Finished 2026-12-09T14:21:16, 285.4s -> /n/home11/zimani/emd_paper/results/studies/cellhop_matched/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/cellhop_matched/plots/cellhop.png
+[plot] /n/home11/zimani/emd_paper/results/studies/cellhop_matched/plots/cellhop_pitch.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/cellhop_matched

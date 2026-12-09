@@ -94,6 +94,9 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
 - [ ] Abstract: it claims Δx ∈ [1 µm, 200 mm], but the studies cover 0.5–150 mm. It also opens with two leftover questions.
 - [ ] The "Algorithmic Capacity vs. Operational Exposure" section has the same paragraph twice (draft lines 521 and 524).
 - [ ] **Abstract and Conclusions: replace "W1 saturates the CRLB"** with the `emd_crlb` result. W1 reaches the bound only with a near-noiseless template, where it equals the centroid. The two-sample W1 sits at η ≈ ½.
+- [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
+- [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° capacity/exposure comparison, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
+- [ ] Paired CNN vs FND on cell-hop readout: evaluate Max's six cell-hop checkpoints on the `cellhop_matched` draws (seed 16), or ask Max to run `fnd_sine` on his.
 
 ## Decisions (user)
 - **Made 2026-11-26:**
@@ -107,6 +110,7 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
   - Retire the K = 5–25 exploratory studies, with no reruns. `paper_angle` scope: N = 300/3000, no `emd_exact`.
 - **Made 2026-11-29:**
   - LDM in the paper: closure only, with no downstream application (no closure extension, no score-CRLB).
+- **Made 2026-12-09 (Zev):** FND uses the published |sin| fit (`refine: sine`) instead of the 3-point parabola everywhere in the paper.
 - **Still needed:**
   - Schedule with Max (proposed Dec 4 rough / Dec 11 integrated). (The scan-window scope question is settled: it ran at full scope, K = 200.)
   - Whether to chase the Sinkhorn ~8% gap at 5–50 mm, N = 1k (a small GPU check with scaling 0.95–0.99), or just report it.

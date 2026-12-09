@@ -1,0 +1,216 @@
+diff --git a/README.md b/README.md
+index 846cbe8..2ef5f4c 100644
+--- a/README.md
++++ b/README.md
+@@ -132,6 +132,7 @@ The scan options work like this:
+   - `argmin`: the best grid point;
+   - `parabolic`: a 3-point vertex fit around it;
+   - `sine`: Gabe's global fit a|sin((φ−φ₀)/2)|+c.
++  - `harmonic` (2026-12-09): the phase of the first Fourier coefficient of L² over a full-circle scan, in closed form. Finite counts add a constant to L², so E[L²] ≈ A sin²((φ−φ₀)/2) + B = const − (A/2) cos(φ−φ₀) (checked on `fnd_landscape`: R² ≥ 0.986 at 5–50 mm). No argmin, so no ties. Needs a full-circle `scan`; no `zoom`.
+ - `zoom: [half_width, step]` makes the scan two-stage: the `scan` grid (e.g. `[-180, 175, 5]`) finds the basin, then a `step` grid of ±`half_width` around it is evaluated and refined (re-centred if its minimum is on an edge). It searches the whole circle, so unlike the ±15° window it doesn't clip small-N estimates, and it costs 83 loss evaluations instead of 360. It gives the same answer as a full 1° scan (checked in `dirreco/selftest_emd.py`). Works with `argmin` and `parabolic`.
+ - `ref_mult: k` (any method that supports it) uses a template of k·N events instead of N, which approximates a noiseless template. The engine draws N + k·N disjoint events per trial; methods with a smaller `ref_mult` use the first events of the same reference. With `ref_mult` absent or 1, the draws are exactly the old split-half draws. A method is skipped at grid points where the usable pool can't supply N(1+k) events.
+ 
+@@ -228,6 +229,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
+ | `fnd_bins` | — (new; FND fine-pitch diagnosis, issue 6: histogram bin 10/25/50/150 mm and pitch, `normalise`, 900 mm grid, at pitch 1/5/10/50 mm, N = 1k–10k, θ_true = 0, K = 200, full circle) | bin_scan, capacity |
+ | `fnd_landscape` | — (new; full-circle FND L(φ) at 1/5/10/50 mm, N = 1k/10k, K = 20, with single trials and the tied-minimum fraction) | landscape_N1000, landscape_N10000 |
+ | `paper_main_fnd` | — (new; `paper_main`'s grid with FND and both centroids only, rerun after the tie-aware argmin (issue 6); supersedes `paper_main`'s `fnd_parab` rows) | capacity_cont |
++| `fnd_refinement` | — (new 2026-12-09; FND minimum refinement at paper grade: `fnd_parab`, `fnd_sine` and `fnd_harm` on shared loss curves, with both centroids; `paper_main_fnd`'s seed, sweep and K = 200, so the draws are identical and `fnd_parab` reproduces it; supersedes the exploratory `fnd_refine`) | capacity_cont, capacity_disc |
+ | `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`. Done 2026-11-28: N = 300 in job 64386735 (timed out), N = 3000 resumed in job 64537940; result in issue 9) | angle, methods, methods_cont |
+ | `scan_window` | — (new; Max's review 2026-11-29: does `emd_compare`'s low-N edge over the centroid come from its truth-centred ±15° window? `emd_sliced`, `emd_sliced_max` and the three `mmd` kernels, each as `_w15` (emd_compare's `scan: [-15, 15, 1]`) and `_full` (paper_main's full-circle zoom) on the same samples, plus both centroids, and `emd_exact_full` (N ≤ 1k) and `emd_sinkhorn_full` for solver equivalence (issue 11); window fixed while θ_true = 0, 10, 25°; pitch 150/50/5 mm, N = 100/300/1000, K = 200, same samples; GPU (geomloss). The ±15°-clipped centroid comparator is computed post hoc by `@figure scan_window`. Done 2026-12-01: job 65105639 timed out at 20 of 27 grid points, job 65171119 resumed the 7 N = 1k points; result in issues 11 and 12) | scan_window_p150, scan_window_p50, scan_window_p5, scan_window_p50_disc, solver, solver_paper_main |
+ | `phase_space_fine` | — (new 2026-12-03; K = 200 successor of `phase_space` for the paper's 3D phase-space figure: 12 pitches 0.5–150 mm × 15 N 100–500k, θ_true = 0; centroid ×2 and unbinned `emd_sliced` (paper_main settings, `device: cuda`) at all N, `fnd_parab` to N = 100k; `sbatch slurm/phase_space_fine.sh`; K = 2 timing on interactive job 65960266. **Done 2026-12-04** (job 65961563, timed out at 82/179 points, + resume 66032502). The sheet is flat along N: a plane fit log σ = a + b log Δx + c log N gives c = −0.507 for the centroids and `emd_sliced`, −0.509 for `fnd_parab` (σ ∝ N^−1/2, 100 to 500k). Along Δx it bends slightly, the same at every N: rms residual 0.032 dex (`centroid_disc`), 0.046 (`centroid_cont`), 0.044 (`emd_sliced`) against 0.021 dex statistical, with 150 mm 0.01–0.11 dex below the plane (`centroid_disc`); b = −0.04 to −0.07. `fnd_parab` has b = −0.46 and falls below its plane at 1 mm, N ≤ 200 (residual down to −0.26 dex). The bend is the centroid's Θ0(Δx) under the radial cut (150 °√N at 0.5 mm → 96 at 150 mm): σ√N/Θ0 is 1.00 for `centroid_cont` (pitch medians 0.97–1.03) and 1.40 ≈ √2 for `emd_sliced` (split-half; 1.38–1.44 by pitch, 1.31–1.48 by N); `centroid_disc` adds 9/14/17/23% at 50/75/100/150 mm, ≤ 3% below. FND/`centroid_disc` = 11× at 1 mm → 1.45× at 150 mm. `phase3d_edge` shows the sheet as two near edge-on views) | phase3d, phase3d_emd_overlay, phase3d_cont_emd, phase3d_emd, phase3d_fnd, phase3d_edge, phase3d_edge_emd |
+@@ -301,6 +303,15 @@ These are carried over from the old README; the details are in `archive/README_2
+    - *Mechanism* (`fnd_landscape/plots/landscape_N*.png`). The mean L(φ) is smooth, with its minimum at φ = 0 at every pitch, but single trials at fine bins are dominated by noise that is uncorrelated from one degree to the next. At low occupancy L² ≈ n_in + n_ref − 2·(number of coincident events), and that coincidence count is Poisson noise. The 1° step rms of single-trial L(φ), as a fraction of the mean depth, is 0.97 (1 mm, N = 1k), 0.12 (1 mm, 10k), 0.14 (5 mm, 1k) and 0.02 (5 mm, 10k). With 50 mm bins the single trials are smooth. The mean curve shows no lattice or quantisation structure: the residual ripple is 2% of the depth at 1 mm, N = 10k, which is the per-trial noise divided by √20.
+    - *Ruled out:* `normalise` (dividing by in-grid counts) gives identical numbers. A 900 mm grid (`width_mm`) is identical at 1 and 5 mm, so events leaving the grid don't matter. At 10 and 50 mm it differs only because doubling the width moves the origin between a bin edge and a bin centre.
+    - *Ties.* At 1 mm, N = 100, the integer loss is flat over many φ, and `np.argmin` takes the first φ of the scan. θ̂ = −φ therefore skews positive: 145 of 200 trials have θ̂ > 0, which gives the "+94° bias". It also gives +8° at 1 mm, N = 1k. In `fnd_landscape`, 1 trial in 20 is tied at N = 1k and none at 10k. **Fixed 2026-11-28:** `ScanMethod` now resolves tied minima at the centre of the tied run (or the circular mean of several runs). Untied losses are unchanged, so no EMD number moves: no EMD trial in `paper_main` was tied. In `paper_main`, 20–45% of FND trials at N = 100 were tied at *every* pitch (the coarse grids give flat integer plateaus), 4–15% at N = 300, 1–4.5% at N = 1k and about 0 at N ≥ 3k. `paper_main_fnd` reruns FND on the paper_main grid. Older studies with FND rows (`angle_sweep`, `emd_compare`, `scaling`, `capacity_exposure`, `cnn_p50_check`, and `cnn_capacity` job 64372883, since rerun on job 64386842) predate the fix.
++   - *Refinement (2026-12-09, `fnd_refinement`, job 683355, K = 200, θ_true 0 and 30°, same draws as `paper_main_fnd`, whose `fnd_parab` and centroid rows it reproduces bit for bit).* Much of the fine-pitch penalty is the 3-point parabola, not the histogram. The finite-count noise adds a constant to L², so the loss is rounded at its minimum and the parabola reads noise there; whole-curve refinements average it. RMSE ratio to the continuous centroid, N = 1k–10k:
++
++     | pitch | 150 | 100 | 50 | 25 | 10 | 5 | 1 mm |
++     |---|---|---|---|---|---|---|---|
++     | parabolic | 1.77–1.82 | 1.74–1.91 | 2.16–2.25 | 2.54–2.84 | 3.95–4.60 | 5.29–6.19 | 9.6–11.5 |
++     | sine | 1.35–1.51 | 1.70–1.80 | 1.71–1.96 | 1.71–1.84 | 1.68–2.11 | 1.93–2.61 | 2.26–9.38 |
++     | harmonic | 1.41–1.56 | 1.66–1.73 | 1.71–1.99 | 1.69–1.85 | 1.70–1.97 | 1.81–2.28 | 2.09–3.09 |
++
++     `sine` and `harmonic` agree within ±4% wherever the loss is deep (N ≥ 1k at ≥ 25 mm, N ≥ 3k at 5–10 mm). `harmonic` is better at low N and fine pitch, e.g. 0.60× the sine RMSE at 5 mm, N = 300 and 0.33× at 1 mm, N = 1k. With either, FND/centroid is about 1.7–2.0 from 5 to 100 mm at N ≥ 3k, nearly flat in pitch; |bias| ≤ 0.8° for N ≥ 1k. At N ≤ 300 all three have 1–7° biases at some points.
+    - *For the paper:* FND as defined (bin = pitch) is a histogram estimator whose resolution is lost as the pitch shrinks. That is a property of the estimator, not a bug. Below about 25 mm its numbers mean "bin too fine". With a decoupled bin it is still at most about 0.2 of the centroid's efficiency.
+ 7. **The CNN doesn't beat the centroid at 50 mm (new, `cnn_p50_check`, K = 2000 per N).** Details and figures are in [cnn/README.md](cnn/README.md#results-so-far-50-mm-pitch).
+    - With exact positions it is 1–2% worse than the continuous centroid. With cell readout it is 1–2% better than the discrete centroid. Both centroids already sit at their CRLB.
+diff --git a/dirreco/methods/template.py b/dirreco/methods/template.py
+index e7ce810..1c6e50d 100644
+--- a/dirreco/methods/template.py
++++ b/dirreco/methods/template.py
+@@ -14,6 +14,10 @@ Common options (all scan methods):
+   refine: argmin    -- grid point with the smallest loss
+           parabolic -- 3-point parabolic vertex around the argmin ("Paper C")
+           sine      -- global fit L = a|sin((phi - phi0)/2)| + c (Gabe's CFND)
++          harmonic  -- phase of the first Fourier coefficient of L^2 over a full-circle scan.
++                       Finite counts add a constant to L^2, so E[L^2] = A sin^2((phi-phi0)/2) + B
++                       = const - (A/2) cos(phi - phi0); its phase is phi0 in closed form, with no
++                       fit and no argmin (ties don't arise). A flat loss returns the scan start.
+ """
+ import numpy as np
+ from scipy.optimize import curve_fit
+@@ -28,6 +32,16 @@ def _abs_sine(phi, a, phi0, c):
+     return a * np.abs(np.sin(np.radians(phi - phi0) / 2.0)) + c
+ 
+ 
++def _harmonic_phase(L, phis):
++    """Phase (deg) of the first Fourier coefficient of L^2 on a uniform full-circle grid,
++    i.e. the minimum of the best-fitting const - (A/2) cos(phi - phi0). Flat loss -> phis[0]."""
++    L2 = np.asarray(L, dtype=float) ** 2
++    if np.ptp(L2) == 0:
++        return float(phis[0])
++    t = np.radians(phis)
++    return float(np.degrees(np.arctan2(-(L2 * np.sin(t)).sum(), -(L2 * np.cos(t)).sum())))
++
++
+ def _rotations(x, y, phis):
+     """(len(phis), N) arrays of x, y rotated CCW by each phi."""
+     t = np.radians(phis)[:, None]
+@@ -82,12 +96,14 @@ class ScanMethod(Method):
+         self.phis = np.arange(lo, hi + step / 2.0, step, dtype=float)
+         self.step = float(step)
+         self.circular = abs(len(self.phis) * step - 360.0) < 1e-9
+-        if refine not in ("argmin", "parabolic", "sine"):
+-            raise ValueError(f"refine must be argmin|parabolic|sine, got {refine}")
++        if refine not in ("argmin", "parabolic", "sine", "harmonic"):
++            raise ValueError(f"refine must be argmin|parabolic|sine|harmonic, got {refine}")
+         self.refine = refine
++        if refine == "harmonic" and not self.circular:
++            raise ValueError("refine: harmonic needs a full-circle scan, e.g. [-180, 179, 1]")
+         self.zoom = None
+         if zoom is not None:
+-            if refine == "sine":
++            if refine in ("sine", "harmonic"):
+                 raise ValueError("zoom works with refine: argmin | parabolic")
+             self.zoom = (float(zoom[0]), float(zoom[1]))
+ 
+@@ -141,6 +157,8 @@ class ScanMethod(Method):
+         step = self.step if step is None else step
+         circular = self.circular if circular is None else circular
+         n = len(L)
++        if self.refine == "harmonic":
++            return _harmonic_phase(L, phis)
+         idx = _tied(L)
+         if idx is not None:
+             return self._refine_tied(L, phis, step, circular, idx)
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index b63c17b..4aa4682 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -55,7 +55,7 @@ def plabel(p):
+ # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
+ METHOD_LABELS = {
+     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
+-    "fnd_parab": "FND", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
++    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
+     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
+     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
+@@ -1113,6 +1113,72 @@ def hits(run=None, pitches=(150, 50, 5), n_events=40, width=450.0):
+ 
+ 
+ # ----------------------------------------------------------------------------- driver
++# ----------------------------------------------------------------------------- cellhop (kind: cellhop)
++CELLHOP_STYLE = {"centroid_disc": ("black", "o", "--"), "fnd_sine": ("#eb6834", "s", "-"),
++                 "fnd_parab": ("#b0b0b0", "s", ":"), "emd_sliced": ("#2a78d6", "D", "-")}
++
++
++CELLHOP_LABELS = {"centroid_disc": "cell centroid", "fnd_sine": r"FND ($|\sin|$ fit)",
++                  "fnd_parab": "FND (parabola)", "emd_sliced": r"sliced $W_1$ (8 projections)"}
++
++
++def _cellhop_rmse(t):
++    """RMSE pooled over directions, per (pitch, E, method, bank); failed draws (NaN) excluded."""
++    t = t[np.isfinite(t["theta_hat"])].copy()
++    t["e2"] = wrap(t["theta_hat"] - t["theta_true"]) ** 2
++    g = t.groupby(["pitch_mm", "N", "method", "bank"])["e2"].mean() ** 0.5
++    return g.rename("rmse").reset_index()
++
++
++def _cellhop_handles(methods):
++    h = []
++    for m in methods:
++        c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
++        h.append(Line2D([], [], color=c, marker=mk, ls=ls, label=CELLHOP_LABELS.get(m, METHOD_LABELS.get(m, m))))
++    h += [Line2D([], [], color="k", marker="o", ls="", label="reference bank 0"),
++          Line2D([], [], color="k", marker="o", mfc="none", ls="", label="reference bank 1")]
++    return h
++
++
++@figure("cellhop")
++def cellhop(run, pitches=(150, 50, 5), methods=None):
++    """kind: cellhop -- RMSE pooled over directions against incident count E, one panel per pitch.
++    Template methods: filled / hollow markers = reference bank 0 / 1."""
++    r = _cellhop_rmse(run.trials)
++    methods = methods or [m for m in CELLHOP_STYLE if m in set(r["method"])]
++    fig, axes = plt.subplots(1, len(pitches), figsize=(4.2 * len(pitches), 3.8), sharey=True)
++    for ax, p in zip(np.atleast_1d(axes), pitches):
++        for m in methods:
++            c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
++            for b, d in r[(r["pitch_mm"] == p) & (r["method"] == m)].groupby("bank"):
++                d = d.sort_values("N")
++                ax.plot(d["N"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
++        ax.set(xscale="log", yscale="log", title=plabel(p), xlabel="incident events $E$")
++    np.atleast_1d(axes)[0].set_ylabel(r"RMSE [deg]")
++    fig.legend(handles=_cellhop_handles(methods), loc="lower center", ncol=len(methods) + 2,
++               bbox_to_anchor=(0.5, -0.08), fontsize=9)
++    fig.tight_layout()
++    return fig
++
++
++@figure("cellhop_pitch")
++def cellhop_pitch(run, E=10000, methods=None):
++    """kind: cellhop -- RMSE pooled over directions against pitch at one incident count E."""
++    r = _cellhop_rmse(run.trials)
++    r = r[r["N"] == E]
++    methods = methods or [m for m in CELLHOP_STYLE if m in set(r["method"])]
++    fig, ax = plt.subplots(figsize=(5.4, 4.0))
++    for m in methods:
++        c, mk, ls = CELLHOP_STYLE.get(m, ("#7f7f7f", "^", "-"))
++        for b, d in r[r["method"] == m].groupby("bank"):
++            d = d.sort_values("pitch_mm")
++            ax.plot(d["pitch_mm"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
++    ax.set(xscale="log", xlabel=r"pitch $\Delta x$ [mm]", ylabel="RMSE [deg]", title=f"$E = {E:,}$")
++    ax.legend(handles=_cellhop_handles(methods), fontsize=8)
++    fig.tight_layout()
++    return fig
++
++
+ def make_plots(run, only=None, formats=("png",), **overrides):
+     """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir, once per
+     file format in `formats` (png, pdf, ...)."""
+diff --git a/dirreco/results.py b/dirreco/results.py
+index 6cfda67..daf7a32 100644
+--- a/dirreco/results.py
++++ b/dirreco/results.py
+@@ -62,7 +62,7 @@ def summarize(trials):
+     """
+     t = trials.copy()
+     t["res"] = wrap(t["theta_hat"] - t["theta_true"])
+-    keys = [c for c in t.columns if c not in ("trial", "theta_hat", "res")]
++    keys = [c for c in t.columns if c not in ("trial", "theta_hat", "res", "n_use")]  # n_use: per-draw (cellhop)
+     s = t.groupby(keys, dropna=False, sort=True)["res"].apply(_stats).unstack().reset_index()
+     s["K"] = s["K"].astype(int)
+     s["mean"] = wrap(s["theta_true"] + s["bias"])
+diff --git a/run.py b/run.py
+index 3f828a1..31cccef 100644
+--- a/run.py
++++ b/run.py
+@@ -32,7 +32,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+ 
+ import yaml  # noqa: E402
+ 
+-from dirreco import engine, plots, results  # noqa: E402
++from dirreco import cellhop, engine, plots, results  # noqa: E402
+ 
+ 
+ class _Tee:
+@@ -123,7 +123,7 @@ def main():
+         (out / "logs").mkdir(parents=True)
+     logf = open(out / "logs" / "run.log", "a" if a.resume else "w")
+     sys.stdout, sys.stderr = _Tee(sys.__stdout__, logf), _Tee(sys.__stderr__, logf)
+-    engine.run(cfg, out, jobs=a.jobs, resume=a.resume)
++    (cellhop if cfg.get("kind") == "cellhop" else engine).run(cfg, out, jobs=a.jobs, resume=a.resume)
+ 
+     run = results.load_run(out)
+     if run.summary is not None:

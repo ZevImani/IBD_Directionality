@@ -32,7 +32,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 
 import yaml  # noqa: E402
 
-from dirreco import engine, plots, results  # noqa: E402
+from dirreco import cellhop, engine, plots, results  # noqa: E402
 
 
 class _Tee:
@@ -123,7 +123,7 @@ def main():
         (out / "logs").mkdir(parents=True)
     logf = open(out / "logs" / "run.log", "a" if a.resume else "w")
     sys.stdout, sys.stderr = _Tee(sys.__stdout__, logf), _Tee(sys.__stderr__, logf)
-    engine.run(cfg, out, jobs=a.jobs, resume=a.resume)
+    (cellhop if cfg.get("kind") == "cellhop" else engine).run(cfg, out, jobs=a.jobs, resume=a.resume)
 
     run = results.load_run(out)
     if run.summary is not None:

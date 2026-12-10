@@ -1,0 +1,9 @@
+[02:09:28] Started 2026-12-10T02:09:28 on holy8a24105.rc.fas.harvard.edu | slurm job 892273 | python 3.8.12, numpy 1.24.4 | run.py configs/landscape_paper.yaml --jobs 2
+[02:09:29] git 166ba9a1a0a2a18ac1a36f1091d1c9f0ffd3d37b (main, clean outside results/)
+[02:09:29] Loading events (default dataset) ...
+[02:09:36] 8,999,997 events | 2 grid points x K=200 | methods: image_l2, fnd, emd_paired, emd_sliced | jobs=2
+[02:16:42] (1/2) dx=150 N=10000 th=0: N=10000 R=10000 K=200 (423.1s)
+[02:18:01] (2/2) dx=5 N=10000 th=0: N=10000 R=10000 K=200 (502.4s)
+[02:18:04] Finished 2026-12-10T02:18:04, 507.3s -> /n/home11/zimani/emd_paper/results/studies/landscape_paper/logs/landscape.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/landscape_paper/plots/landscape.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/landscape_paper

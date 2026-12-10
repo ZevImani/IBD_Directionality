@@ -1,0 +1,19 @@
+name: landscape_paper_sinkhorn
+kind: landscape
+seed: 20
+sweep:
+  pitch_mm:
+  - 150
+  - 5
+  N:
+  - 10000
+  K: 20
+methods:
+  emd_sinkhorn:
+    type: emd_sinkhorn
+    scan:
+    - -180
+    - 179
+    - 1
+plots:
+- figure: landscape

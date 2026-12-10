@@ -14,12 +14,14 @@
 #   GPU scaled well) -> ~1100 s + ~120 s start-up + plots ~ 21 min x 1.25 -> 26 min; 35 min requested
 #   because the 2-worker GPU speed-up is assumed, not measured.
 # Memory: 3.38 GB at 1 worker; cnn_capacity used 4.72 GiB at 4 workers -> 6G.
+# MEASURED 2026-12-10 (job 892284, 2 workers on one A100): 11.5 min, MaxRSS 3.73 GiB, 1.86 of 2 cores busy
+#   -> 14 min, 5G (1.15x).
 #SBATCH -J capacity_paired
 #SBATCH -p iaifi_gpu
 #SBATCH --gres=gpu:1
 #SBATCH -c 2
-#SBATCH --mem=6G
-#SBATCH -t 00:35:00
+#SBATCH --mem=5G
+#SBATCH -t 00:14:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 set -eo pipefail          # no -u yet: ~/.bashrc and conda's activate scripts use unset variables

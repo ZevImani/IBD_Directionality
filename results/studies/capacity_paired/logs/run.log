@@ -1,0 +1,38 @@
+[02:09:13] Started 2026-12-10T02:09:13 on holygpu8a27203.rc.fas.harvard.edu | slurm job 892284 | python 3.8.12, numpy 1.24.4 | run.py configs/capacity_paired.yaml --jobs 2
+[02:09:14] git 166ba9a1a0a2a18ac1a36f1091d1c9f0ffd3d37b (main, clean outside results/)
+[02:09:14] Loading events ({'max_events': 2000000}) ...
+[02:09:15] 2,000,000 events | 30 grid points x K=200 | methods: centroid_cont, centroid_disc, fnd_sine, emd_sliced_t20, emd_sliced_disc_t20, cnn_cont, cnn_disc | jobs=2
+[02:09:56] (1/30) dx=150 N=10000 th=30: N=10000 R=10000 K=200 (41.4s) | skipped (pool too small for ref_mult): emd_sliced_t20, emd_sliced_disc_t20
+[02:09:57] (2/30) dx=150 N=10000 th=0: N=10000 R=10000 K=200 (41.4s) | skipped (pool too small for ref_mult): emd_sliced_t20, emd_sliced_disc_t20
+[02:13:36] (3/30) dx=50 N=10000 th=0: N=10000 R=200000 K=200 (219.3s)
+[02:13:36] (4/30) dx=50 N=10000 th=30: N=10000 R=200000 K=200 (219.3s)
+[02:15:11] (5/30) dx=5 N=10000 th=30: N=10000 R=200000 K=200 (95.2s)
+[02:15:11] (6/30) dx=5 N=10000 th=0: N=10000 R=200000 K=200 (95.2s)
+[02:16:05] (7/30) dx=150 N=3000 th=0: N=3000 R=60000 K=200 (53.9s)
+[02:16:05] (8/30) dx=150 N=3000 th=30: N=3000 R=60000 K=200 (53.9s)
+[02:17:00] (9/30) dx=50 N=3000 th=0: N=3000 R=60000 K=200 (55.0s)
+[02:17:00] (10/30) dx=50 N=3000 th=30: N=3000 R=60000 K=200 (55.0s)
+[02:17:28] (11/30) dx=5 N=3000 th=0: N=3000 R=60000 K=200 (28.3s)
+[02:17:28] (12/30) dx=5 N=3000 th=30: N=3000 R=60000 K=200 (28.4s)
+[02:17:53] (13/30) dx=150 N=1000 th=0: N=1000 R=20000 K=200 (25.1s)
+[02:17:53] (14/30) dx=150 N=1000 th=30: N=1000 R=20000 K=200 (25.2s)
+[02:18:19] (15/30) dx=50 N=1000 th=0: N=1000 R=20000 K=200 (25.7s)
+[02:18:19] (16/30) dx=50 N=1000 th=30: N=1000 R=20000 K=200 (25.7s)
+[02:18:33] (17/30) dx=5 N=1000 th=0: N=1000 R=20000 K=200 (14.1s)
+[02:18:33] (18/30) dx=5 N=1000 th=30: N=1000 R=20000 K=200 (14.1s)
+[02:18:50] (19/30) dx=150 N=300 th=0: N=300 R=6000 K=200 (16.8s)
+[02:18:50] (20/30) dx=150 N=300 th=30: N=300 R=6000 K=200 (16.8s)
+[02:19:08] (21/30) dx=50 N=300 th=0: N=300 R=6000 K=200 (17.6s)
+[02:19:08] (22/30) dx=50 N=300 th=30: N=300 R=6000 K=200 (17.6s)
+[02:19:17] (23/30) dx=5 N=300 th=0: N=300 R=6000 K=200 (9.7s)
+[02:19:17] (24/30) dx=5 N=300 th=30: N=300 R=6000 K=200 (9.7s)
+[02:19:32] (25/30) dx=150 N=100 th=0: N=100 R=2000 K=200 (14.7s)
+[02:19:32] (26/30) dx=150 N=100 th=30: N=100 R=2000 K=200 (14.7s)
+[02:19:47] (27/30) dx=50 N=100 th=0: N=100 R=2000 K=200 (14.8s)
+[02:19:47] (28/30) dx=50 N=100 th=30: N=100 R=2000 K=200 (14.8s)
+[02:19:57] (29/30) dx=5 N=100 th=0: N=100 R=2000 K=200 (10.5s)
+[02:19:57] (30/30) dx=5 N=100 th=30: N=100 R=2000 K=200 (10.4s)
+[02:19:58] Finished 2026-12-10T02:19:58, 642.7s -> /n/home11/zimani/emd_paper/results/studies/capacity_paired/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paired/plots/capacity_disc.png
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paired/plots/capacity_cont.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/capacity_paired

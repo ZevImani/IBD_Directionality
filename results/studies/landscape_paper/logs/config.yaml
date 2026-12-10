@@ -1,0 +1,38 @@
+name: landscape_paper
+kind: landscape
+seed: 20
+sweep:
+  pitch_mm:
+  - 150
+  - 5
+  N:
+  - 10000
+  K: 200
+methods:
+  image_l2:
+    type: image_l2
+    scan:
+    - -180
+    - 179
+    - 1
+  fnd:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+  emd_paired:
+    type: emd_paired
+    scan:
+    - -180
+    - 179
+    - 1
+  emd_sliced:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 179
+    - 1
+plots:
+- figure: landscape

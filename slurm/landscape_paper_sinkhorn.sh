@@ -12,12 +12,14 @@
 #   Per task: 360 angles x 20 trials x 1.7 s = 12,240 s = 3.4 h on a MIG slice; a full A100 should be
 #   faster (not measured). 2 tasks on 2 GPUs in parallel -> 3.4 h x 1.15 -> 4 h.
 # Memory: host side ~1 GB pool + CUDA context per worker, modelled ~3 GB -> 4G. GPU: ~0.4 GB per solve.
+# MEASURED 2026-12-10 (job 892277, 2 full A100s): 1 h 22 min (2.5x faster than the MIG-slice model),
+#   MaxRSS 2.14 GiB, 1.95 of 2 cores busy -> 1 h 35 min, 3G (1.15x).
 #SBATCH -J landscape_paper_sinkhorn
 #SBATCH -p iaifi_gpu
 #SBATCH --gres=gpu:2
 #SBATCH -c 2
-#SBATCH --mem=4G
-#SBATCH -t 04:00:00
+#SBATCH --mem=3G
+#SBATCH -t 01:35:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 set -eo pipefail          # no -u yet: ~/.bashrc and conda's activate scripts use unset variables

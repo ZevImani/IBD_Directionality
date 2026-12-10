@@ -9,11 +9,12 @@
 #   tasks (N = 10k: 0.3-0.4 s at 150/50 mm, 0.7 s at 5 mm), MaxRSS 1.09 GB.
 #   K = 500: x 250 x 1.2 = 1980 s of tasks; 4 workers -> ~500 s + ~60 s load + plots ~ 10 min x 1.25 -> 15 min.
 # Memory: 1.09 GB at 1 worker; the others add small cut masks -> 2G.
+# MEASURED 2026-12-10 (job 892286): 9.2 min, MaxRSS 1.63 GiB, 3.56 of 4 cores busy -> 11 min, 2G (1.15x).
 #SBATCH -J paper_angle_fnd
 #SBATCH -p sapphire,shared
 #SBATCH -c 4
 #SBATCH --mem=2G
-#SBATCH -t 00:15:00
+#SBATCH -t 00:11:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 set -eo pipefail          # no -u yet: ~/.bashrc and conda's activate scripts use unset variables

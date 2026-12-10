@@ -17,11 +17,13 @@
 # Memory: each worker caches one smeared copy of the 9M-event pool plus cut masks: 2.39 - 1.04 (no-smear
 #   base) = 1.35 GB per worker -> 1.04 + 36 x 1.35 = 49.6 GB x 1.15 -> 57G (modelled, not measured at 36).
 #   Check seff afterwards and resize.
+# MEASURED 2026-12-10 (job 892281): 22.2 min (as modelled), MaxRSS 36.9 GiB, 32.7 of 36 cores busy (91%;
+#   36 workers keep the 36 N = 10k tasks in one wave) -> 26 min, 43G (1.15x).
 #SBATCH -J smearing_paper
 #SBATCH -p sapphire,shared
 #SBATCH -c 36
-#SBATCH --mem=57G
-#SBATCH -t 00:40:00
+#SBATCH --mem=43G
+#SBATCH -t 00:26:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 set -eo pipefail          # no -u yet: ~/.bashrc and conda's activate scripts use unset variables

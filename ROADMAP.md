@@ -96,9 +96,10 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
 - [ ] **Abstract and Conclusions: replace "W1 saturates the CRLB"** with the `emd_crlb` result. W1 reaches the bound only with a near-noiseless template, where it equals the centroid. The two-sample W1 sits at η ≈ ½.
 - [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
 - [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° capacity/exposure comparison, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
-- [ ] Landscape figure at paper grade: rerun `landscape` at K ≥ 200, full circle, 1° steps (GPU: geomloss Sinkhorn). (2026-12-09)
-  - Configs and scripts ready 2026-12-10: `landscape_paper` (K = 200, CPU) + `landscape_paper_sinkhorn` (K = 20, 2 GPUs, ~3.4 h; Sinkhorn is 1.7 s per angle per trial). Waiting for submission.
-- [ ] Paper-grade reruns ready 2026-12-10 (timed on interactive 879366), waiting for submission: `smearing_paper` (reference smeared too, full circle, |sin| FND, EMD 20N, K = 200), `capacity_paired` (all four estimators on the same draws for the capacity figure), `paper_angle_fnd` (|sin| vs parabola at θ_true mod 1° = 0, ¼, ½, ¾; continuous FND is equivariant at whole degrees, so a 0–45° sweep would measure only the scan grid).
+- [x] Landscape figure at paper grade: `landscape_paper` (K = 200, job 892273) + `landscape_paper_sinkhorn` (K = 20, job 892277, 1 h 22 min on 2 A100s), done 2026-12-10; README issue 13.
+  - [ ] Overlay the Sinkhorn curve on `landscape_paper`'s figure for the paper (two run directories, one figure).
+- [x] Paper-grade reruns done 2026-12-10 (jobs 892281/892284/892286; README issue 13): `smearing_paper`, `capacity_paired`, `paper_angle_fnd`. FND shows no θ_true mod 1° dependence at K = 500; Max's 5 mm alternation is consistent with K = 10 noise.
+  - [ ] Put the new numbers and figures into the draft (smearing section, capacity figure, direction section, objective-shapes figure) via `/paper`.
 - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
 - [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
 - [x] The same check on cell-hop readout (`emd_slices_cellhop`, 2026-12-10, job 832404): 8 and 32 projections match 180 within 0.4%, every 95% interval contains 1 (README EMD notes).

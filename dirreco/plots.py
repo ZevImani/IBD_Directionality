@@ -451,10 +451,10 @@ def scaling(run, methods=None, ref="centroid_disc"):
         ax.axvline(1.0, color="k", ls="--", lw=1)
         ax.set(xscale="log", yscale="log", xlabel=r"occupancy $\rho = N/G^2$")
     a1.axhline(1.0, color="gray", ls=":", lw=1.2)
-    a1.set(ylabel=r"$\sigma_\theta$ [deg]", title=r"(a) resolution vs occupancy")
+    a1.set(ylabel=r"$\sigma_\theta$ [deg]", title=r"resolution vs occupancy")
     a2.set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg$\sqrt{\rm events}$]",
-           title=r"(b) normalised resolution (lines: CRLB)" if _has(s, "theta0")
-           else r"(b) normalised resolution (line: $\Theta_0$)")
+           title=r"normalized resolution (lines: CRLB)" if _has(s, "theta0")
+           else r"normalized resolution (line: $\Theta_0$)")
     extra = [Line2D([], [], color="k", marker=style[m][0], ls=(":" if m == ref else style[m][1]), label=mlabel(m))
              for m in ms]
     h = [Line2D([], [], color=pcolor(p), lw=2, label=plabel(p)) for p in _pitches(s)] + extra
@@ -1179,9 +1179,26 @@ def cellhop_pitch(run, E=10000, methods=None):
     return fig
 
 
-def make_plots(run, only=None, formats=("png",), **overrides):
+def _panel_labels(fig):
+    """Letter the panels of a multi-panel figure (A), (B), ... in reading order (Frontiers style;
+    Zev, 2026-12-09). Colorbars and switched-off axes (legend holders) are not panels."""
+    axes = [a for a in fig.axes if a.get_label() != "<colorbar>" and a.axison and a.get_visible()]
+    if len(axes) < 2:
+        return
+    fig.canvas.draw()  # final positions, so the reading order holds after tight/constrained layout
+
+    def key(a):
+        b = a.get_position()
+        return (-round(b.y1, 2), round(b.x0, 2))
+    for i, a in enumerate(sorted(axes, key=key)):
+        put = a.text2D if hasattr(a, "zaxis") else a.text
+        put(0.0, 1.02, f"({chr(65 + i)})", transform=a.transAxes, ha="left", va="bottom",
+            fontsize=13, fontweight="bold")
+
+
+def make_plots(run, only=None, formats=("png",), panel_labels=True, **overrides):
     """Render the figures listed in run.config['plots'] (or just `only`) to run.plot_dir, once per
-    file format in `formats` (png, pdf, ...)."""
+    file format in `formats` (png, pdf, ...). panel_labels: letter multi-panel figures (A), (B), ..."""
     entries = list(run.config.get("plots", []))
     if only:
         entries = [e for e in entries if only in (e["figure"], e.get("name"))] or [{"figure": only}]
@@ -1198,6 +1215,8 @@ def make_plots(run, only=None, formats=("png",), **overrides):
         except Exception as exc:  # keep going; one bad figure should not block the rest
             print(f"[plot] {name}: FAILED ({type(exc).__name__}: {exc})")
             continue
+        if panel_labels:
+            _panel_labels(fig)
         # A 3D axes' tight bbox leaves out its z label (matplotlib 3.7), so "tight" cropped it off.
         # bbox_extra_artists replaces the default list (suptitle, fig.legend), so extend that list.
         zlabels = [a.zaxis.label for a in fig.axes if hasattr(a, "zaxis")]

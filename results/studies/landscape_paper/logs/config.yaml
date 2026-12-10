@@ -36,3 +36,4 @@ methods:
     - 1
 plots:
 - figure: landscape
+- {figure: landscape, name: landscape_all, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2, emd_paired], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}

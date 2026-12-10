@@ -37,3 +37,6 @@ methods:
 plots:
   - {figure: capacity, name: capacity_disc, methods: [fnd_sine, emd_sliced_disc_t20, cnn_disc], ref: centroid_disc}
   - {figure: capacity, name: capacity_cont, methods: [fnd_sine, emd_sliced_t20, cnn_cont], ref: centroid_cont}
+  # Paper C Fig. 4 (fig:capacity): one column per pitch, cell readout; at 5 mm (no cell-hop EMD/CNN) the continuous ones stand in
+  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col}
+  - {figure: methods, name: methods, methods: [centroid_disc, fnd_sine, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc}

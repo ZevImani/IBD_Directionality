@@ -97,7 +97,8 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
 - [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
 - [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° capacity/exposure comparison, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
 - [x] Landscape figure at paper grade: `landscape_paper` (K = 200, job 892273) + `landscape_paper_sinkhorn` (K = 20, job 892277, 1 h 22 min on 2 A100s), done 2026-12-10; README issue 13.
-  - [ ] Overlay the Sinkhorn curve on `landscape_paper`'s figure for the paper (two run directories, one figure).
+  - [x] Fig. 2 with Sinkhorn overlaid: `landscape_paper/plots/landscape_all.png` (`landscape` figure, `sources:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/landscape_paper_landscape_all.pdf`.
+  - [x] Fig. 4 remake: `capacity_paired/plots/capacity_pitch.png` (`methods` figure, `by_pitch: col`, `fallback:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/capacity_paired_capacity_pitch.pdf`.
 - [x] Paper-grade reruns done 2026-12-10 (jobs 892281/892284/892286; README issue 13): `smearing_paper`, `capacity_paired`, `paper_angle_fnd`. FND shows no θ_true mod 1° dependence at K = 500; Max's 5 mm alternation is consistent with K = 10 noise.
   - [ ] Put the new numbers and figures into the draft (smearing section, capacity figure, direction section, objective-shapes figure) via `/paper`.
 - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).

@@ -22,3 +22,5 @@ methods:
   emd_sliced:   {type: emd_sliced,   n_proj: 32, scan: [-180, 179, 1]}
 plots:
   - {figure: landscape}
+  # Paper C Fig. 2 (fig:zev_landscape_comparison): all five objectives, Sinkhorn from its own K = 20 run
+  - {figure: landscape, name: landscape_all, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2, emd_paired], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}

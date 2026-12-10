@@ -63,7 +63,7 @@ METHOD_LABELS = {
     "emd_exact": r"exact $W_1$ (continuous, split-half)",
     "emd_exact_disc": r"exact $W_1$ (cell, split-half)",
     "emd_exact_disc_t20": r"exact $W_1$ (cell, 20$N$ template)",
-    "emd_paired": "index-paired proxy",
+    "emd_paired": "index-paired proxy", "emd_sinkhorn": r"Sinkhorn $W_1$", "image_l2": r"image $L_2$",
     "cnn_cont": "CNN (continuous)", "cnn_disc": "CNN (cell)",
 }
 # scan_window estimators, keyed by the name without the _w15 / _full search suffix
@@ -268,32 +268,53 @@ def _paired_sigmas(t, methods, ref, n_boot, rng):
 
 
 @figure("methods")
-def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000):
+def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000,
+                    fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row"):
     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
     Grey lines: the CRLB of each readout shown (solid cell-hop, dotted continuous; _crlb_bound).
     Colour = method family, solid = detector-cell readout, dashed = exact displacements.
-    Methods whose ratio falls outside ratio_range are named in the ratio panel instead of plotted."""
+    Methods whose ratio falls outside ratio_range are named in the ratio panel instead of plotted.
+    fallback: {method: substitute} drawn at pitches where the method has no trials (e.g. the cell-hop
+    EMD and CNN have none at 5 mm, so their continuous versions stand in). panels: which of "sigma",
+    "theta", "ratio" to draw. by_pitch: "row" (one row per pitch) or "col" (one column per pitch,
+    one row per panel: the compact paper layout)."""
     import pandas as pd
     t = run.trials
     if t is None:
         raise ValueError("needs trials (per-trial estimates); legacy tables have none")
     if "sweep_var" in t and (t["sweep_var"] == "N").any():
         t = t[t["sweep_var"] == "N"]
-    ms = _methods(run.summary, methods)
+    fallback = fallback or {}
+    ms_all = _methods(run.summary, methods)
     pitches = sorted(t["pitch_mm"].unique(), reverse=True)
     rng = np.random.default_rng(0)
-    styles = {m: _method_style(run, m) for m in ms}
-    fig, axes = plt.subplots(len(pitches), 3, figsize=(16, 4.6 * len(pitches)), squeeze=False)
-    for row, p in zip(axes, pitches):
+    styles = {m: _method_style(run, m) for m in ms_all + [v for v in fallback.values() if v]}
+    npan = len(panels)
+    if by_pitch == "col":
+        fig, axs = plt.subplots(npan, len(pitches), figsize=(5.4 * len(pitches), 4.4 * npan), squeeze=False)
+        grid = [axs[:, i] for i in range(len(pitches))]
+    else:
+        fig, axs = plt.subplots(len(pitches), npan, figsize=(16 * npan / 3, 4.6 * len(pitches)), squeeze=False)
+        grid = list(axs)
+    for axrow, p in zip(grid, pitches):
         tp = t[t.pitch_mm == p]
+        have = set(tp["method"])
+        ms = [m if m in have else fallback.get(m) for m in ms_all]
+        ms = [m for m in dict.fromkeys(ms) if m in have]
+        P = dict(zip(panels, axrow))
+
+        class _Off:  # absent panel: swallow the drawing calls
+            def __getattr__(self, _):
+                return lambda *a, **k: None
+        row = [P.get("sigma", _Off()), P.get("theta", _Off()), P.get("ratio", _Off())]
         stats = pd.DataFrame([dict(N=N, method=m, **v) for N, g in tp.groupby("N")
                               for m, v in _paired_sigmas(g, ms, ref, n_boot, rng).items()])
         theta0 = run.summary.loc[run.summary.pitch_mm == p, "theta0"].median() \
             if _has(run.summary, "theta0") else None
         bounds = {}                                   # label -> Theta bound, one per readout shown
-        for ro in dict.fromkeys(r for _, r in styles.values()):
+        for ro in dict.fromkeys(styles[m][1] for m in ms):
             cb, lab = _crlb_bound(p, ro)
             if np.isfinite(cb):
                 bounds[lab] = cb
@@ -338,13 +359,14 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
                 ax.text(0.02, 0.03, f"off scale: {mlabel(m)} {txt}", transform=ax.transAxes,
                         fontsize=8.5, color="#52514e")
         K = int(stats["K"].min()) if not stats.empty else 0
-        row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]",
-                   title=f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
+        title = (f"{plabel(p)}, K = {tp['trial'].nunique()} per N" if by_pitch == "col"
+                 else f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
+        row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]", title=title)
         row[1].set(xscale="log", ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
                    title=r"$\Theta$: lower = fewer events needed")
         row[2].set(xscale="log", ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of " + mlabel(ref),
-                   title=f"ratio to {mlabel(ref)} (95% CI)")
-        for ax in row:
+                   title=f"ratio to {mlabel(ref)} (95% CI)" if by_pitch == "row" else "")
+        for ax in P.values():
             ax.set_xlabel(r"usable events $N$")
         row[0].legend(fontsize=8.5, loc="upper right")
     fig.tight_layout()
@@ -1012,18 +1034,26 @@ def pair(run, a="fnd_parab", b="fnd_sine", N=None):
 
 
 @figure("landscape")
-def landscape(run, methods=None, N=None, trials=0):
-    """Min-max normalised loss L(phi) (mean +/- std over trials), one panel per pitch.
+def landscape(run, methods=None, N=None, trials=0, sources=None, ties=True):
+    """Min-max normalized loss L(phi) (mean +/- std over trials), one panel per pitch.
     N: which sample size to show (default: the first in the file). trials: also draw the first
-    `trials` single-trial curves, each min-max normalised on its own. The legend gives the
-    fraction of trials whose minimum is tied (several phi share the smallest loss)."""
+    `trials` single-trial curves, each min-max normalized on its own. ties: give in the legend the
+    fraction of trials whose minimum is tied (several phi share the smallest loss). sources:
+    {method: study} takes that method's curves from another landscape run (e.g. emd_sinkhorn from
+    landscape_paper_sinkhorn); a method with fewer trials than the others gets "K = n" in its label."""
+    import pandas as pd
+    from . import results
     L = run.landscape
     if L is None:
         raise ValueError("landscape figure needs landscape.csv (config kind: landscape)")
+    for m, study in (sources or {}).items():
+        o = results.load_run(study).landscape
+        L = pd.concat([L[L.method != m], o[o.method == m]], ignore_index=True)
     N = int(L["N"].iloc[0]) if N is None else int(N)
     L = L[L.N == N]
     ms = _methods(L, methods)
     ps = _pitches(L)
+    kmax = L.groupby("method")["trial"].nunique().max()
     fig, axes = plt.subplots(1, len(ps), figsize=(6.2 * len(ps), 4.8), sharey=True, squeeze=False)
     for ax, p in zip(axes[0], ps):
         for i, m in enumerate(ms):
@@ -1035,15 +1065,17 @@ def landscape(run, methods=None, N=None, trials=0):
             mins = Lm.groupby("trial")["loss"].transform("min")
             tied = ((Lm.loss == mins).groupby(Lm.trial).sum() > 1).mean()
             mk, ls = STYLES[i % len(STYLES)]
-            ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8,
-                    label=f"{mlabel(m)} (ties {tied:.0%})")
+            kt = Lm["trial"].nunique()
+            notes = ([f"ties {tied:.0%}"] if ties else []) + ([f"$K = {kt}$"] if kt < kmax else [])
+            ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8, markevery=max(1, len(mu) // 36),
+                    label=mlabel(m) + (f" ({', '.join(notes)})" if notes else ""))
             ax.fill_between(mu.index, y - e, y + e, color=f"C{i}", alpha=0.15)
             for t in sorted(Lm.trial.unique())[:trials]:
                 c = Lm[Lm.trial == t].sort_values("phi")
                 r = (c.loss.max() - c.loss.min()) or 1.0
                 ax.plot(c.phi, (c.loss - c.loss.min()) / r, color=f"C{i}", lw=0.5, alpha=0.5)
         ax.set(title=f"{plabel(p)}, N={N:,}", xlabel=r"trial rotation $\phi$ [deg]")
-    axes[0][0].set_ylabel(r"normalised loss $\tilde L(\phi)$")
+    axes[0][0].set_ylabel(r"normalized loss $\tilde L(\phi)$")
     axes[0][0].legend(fontsize=9)
     fig.tight_layout()
     return fig

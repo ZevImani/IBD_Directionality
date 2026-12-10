@@ -385,6 +385,7 @@ def angle(run, methods=None, n_boot=1000):
                                      bias_se=d.std(ddof=1) / np.sqrt(max(len(d), 1)), **v))
         st = pd.DataFrame(rows)
         sq = np.sqrt(N)
+        seen = {}   # methods sharing family and readout (e.g. FND parabola vs |sin| fit) get ":" and "v"
         for m in ms:
             d = st[st.method == m].sort_values("theta")
             if d.empty:
@@ -392,8 +393,9 @@ def angle(run, methods=None, n_boot=1000):
             fam, ro = styles[m]
             c = FAMILY_COLORS.get(fam, "#52514e")
             sty = READOUT_STYLE[ro]
-            kw = dict(color=c, ls=sty["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
-                      mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
+            dup = seen.setdefault((fam, ro), m) != m
+            kw = dict(color=c, ls=":" if dup else sty["ls"], marker="v" if dup else FAMILY_MARKERS.get(fam, "o"),
+                      ms=6, lw=2, mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
             row[0].errorbar(d["theta"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
                             (d["sigma_hi"] - d["sigma"]) * sq], **kw)
             if fam != "centroid":
@@ -403,16 +405,19 @@ def angle(run, methods=None, n_boot=1000):
                                 **kw)
         if crlb is not None:
             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
-            if not cb.empty:
-                row[0].plot(cb["theta"], cb["crlb_disc"], color="#52514e", ls="-", lw=1.2, label="CRLB cell-hop")
-                row[0].plot(cb["theta"], cb["crlb_cont"], color="#52514e", ls=":", lw=1.2, label="CRLB continuous")
+            if not cb.empty:   # only over the sampled theta range, so a sub-degree sweep keeps its x axis
+                x = np.linspace(st["theta"].min(), st["theta"].max(), 100)
+                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
+                            label="CRLB cell-hop")
+                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
+                            label="CRLB continuous")
         row[1].axhline(1.0, color="#52514e", lw=1.2)
         row[2].axhline(0.0, color="#52514e", lw=1.2)
         K = int(st["K"].min()) if not st.empty else 0
         row[0].set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
-                   title=f"$\\Delta x = {p:g}$ mm, N = {N:g}, K = {K} per angle")
+                   title=f"$\\Delta x = {p:g}$ mm, N = {N:g}, K = {K}")
         row[1].set(ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of same-readout centroid",
-                   title="ratio (paired 95% CI; < 1 beats the centroid)")
+                   title="ratio to centroid (paired 95% CI)")
         row[2].set(ylabel="mean residual − centroid's [deg]", title="relative bias (paired 95% CI)")
         for ax in row:
             ax.set_xlabel(r"$\theta_{\rm true}$ [deg] (0 = cloud along a lattice axis)")
@@ -833,21 +838,27 @@ def solver(run, pairs=(("emd_exact_full", "emd_sliced_full"), ("emd_sinkhorn_ful
 
 @figure("smearing")
 def smearing(run, methods=None):
-    """sigma_theta vs Gaussian position smearing, one panel per pitch."""
+    """sigma_theta vs Gaussian position smearing, one panel per pitch, one row per N (each row
+    shares its y axis). First theta_true only."""
     s = run.summary
+    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
     xcol = next(c for c in s.columns if c.startswith("aug_smear"))
     ms = _methods(s, methods)
     ps = _pitches(s)
-    fig, axes = plt.subplots(1, len(ps), figsize=(6 * len(ps), 4.8), sharey=True, squeeze=False)
-    for ax, p in zip(axes[0], ps):
-        for i, m in enumerate(ms):
-            sub = s[(s.pitch_mm == p) & (s.method == m)].sort_values(xcol)
-            mk, ls = STYLES[i % len(STYLES)]
-            ax.errorbar(sub[xcol], sub["sigma"], yerr=sub["sigma_err"], marker=mk, ls=ls,
-                        color=f"C{i}", ms=5, lw=1.8, capsize=2, label=mlabel(m))
-        ax.axhline(1.0, color="gray", ls=":", lw=1.2)
-        ax.set(title=plabel(p), xlabel=r"position smearing $\sigma_{\rm smear}$ [mm]")
-    axes[0][0].set_ylabel(r"$\sigma_\theta$ [deg]")
+    Ns = sorted(s["N"].unique())
+    fig, axes = plt.subplots(len(Ns), len(ps), figsize=(6 * len(ps), 4.8 * len(Ns)), sharey="row",
+                             squeeze=False)
+    for arow, N in zip(axes, Ns):
+        for ax, p in zip(arow, ps):
+            for i, m in enumerate(ms):
+                sub = s[(s.pitch_mm == p) & (s.N == N) & (s.method == m)].sort_values(xcol)
+                mk, ls = STYLES[i % len(STYLES)]
+                ax.errorbar(sub[xcol], sub["sigma"], yerr=sub["sigma_err"], marker=mk, ls=ls,
+                            color=f"C{i}", ms=5, lw=1.8, capsize=2, label=mlabel(m))
+            ax.axhline(1.0, color="gray", ls=":", lw=1.2)
+            title = plabel(p) if len(Ns) == 1 else f"{plabel(p)}, N = {N:g}"
+            ax.set(title=title, xlabel=r"position smearing $\sigma_{\rm smear}$ [mm]")
+        arow[0].set_ylabel(r"$\sigma_\theta$ [deg]")
     axes[0][0].legend(fontsize=9, loc="upper left")
     fig.tight_layout()
     return fig
@@ -1192,7 +1203,8 @@ def _panel_labels(fig):
         return (-round(b.y1, 2), round(b.x0, 2))
     for i, a in enumerate(sorted(axes, key=key)):
         put = a.text2D if hasattr(a, "zaxis") else a.text
-        put(0.0, 1.02, f"({chr(65 + i)})", transform=a.transAxes, ha="left", va="bottom",
+        tag = chr(65 + i) if i < 26 else chr(64 + i // 26) + chr(65 + i % 26)   # ..., Z, AA, AB, ...
+        put(0.0, 1.02, f"({tag})", transform=a.transAxes, ha="left", va="bottom",
             fontsize=13, fontweight="bold")
 
 

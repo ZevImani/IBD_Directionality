@@ -1,0 +1,39 @@
+# All four estimators on the same draws, for Paper C's capacity figure (fig:capacity): sigma vs
+# usable N at 150 / 50 / 5 mm. Same estimators as the paper: cell and continuous centroid, FND
+# with the |sin| fit, EMD (sliced W1, 20N template; cell-hop from 50 mm up), CNN (ResNet-50;
+# cell-hop checkpoints at 150/50 mm, continuous at all three).
+# The CNNs trained on events [2M, end), so every method draws from [0, 2M) (data.max_events).
+# With 2M events the 150 mm pool has ~154k usable events, too few for a 20N template at
+# N = 10k (needs 210k): the engine skips the two EMD methods there and logs it.
+#   python run.py configs/capacity_paired.yaml --jobs 1      (GPU node: CNN on cuda)
+#   sbatch slurm/capacity_paired.sh
+# seed 23: unused by any other study.
+name: capacity_paired
+seed: 23
+data: {max_events: 2000000}       # == --holdout used in cnn/train.py
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [100, 300, 1000, 3000, 10000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:       {type: centroid, discrete: false}
+  centroid_disc:       {type: centroid, discrete: true}
+  fnd_sine:            {type: fnd, scan: [-180, 179, 1], refine: sine}
+  emd_sliced_t20:      {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
+  cnn_cont:
+    type: cnn
+    checkpoint:
+      - cnn/checkpoints/p150_cont/best.pt
+      - cnn/checkpoints/p50_e60/best.pt
+      - cnn/checkpoints/p5_cont/best.pt
+  cnn_disc:
+    type: cnn
+    checkpoint:
+      - cnn/checkpoints/p150_disc/best.pt
+      - cnn/checkpoints/p50_disc/best.pt
+plots:
+  - {figure: capacity, name: capacity_disc, methods: [fnd_sine, emd_sliced_disc_t20, cnn_disc], ref: centroid_disc}
+  - {figure: capacity, name: capacity_cont, methods: [fnd_sine, emd_sliced_t20, cnn_cont], ref: centroid_cont}

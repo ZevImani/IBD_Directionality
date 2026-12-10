@@ -1,0 +1,18 @@
+[02:02:39] Started 2026-12-10T02:02:39 on holygpu7c26305.rc.fas.harvard.edu | slurm job 879366 | python 3.8.12, numpy 1.24.4 | run.py /n/home11/zimani/tmp_timing/st.yaml --K 1 --N 10000 --jobs 1 --tag timing --no-plot
+[02:02:39] git 819aca9a19b41c0f5b9ce5ebfef88011a4bc5e32 (main, DIRTY: 1 tracked file(s) changed outside results/: README.md; diff in logs/git_diff_20261210T020239.patch)
+[02:02:39] Loading events (default dataset) ...
+[02:02:39] 8,999,997 events | 12 grid points x K=1 | methods: centroid_cont, centroid_disc, fnd_sine, emd_sliced_t20, emd_sliced_disc_t20 | jobs=1
+[02:02:49] (1/12) dx=150 N=10000 th=0 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (10.1s)
+[02:02:54] (2/12) dx=150 N=10000 th=30 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (4.7s)
+[02:02:59] (3/12) dx=50 N=10000 th=0 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (4.9s)
+[02:03:03] (4/12) dx=50 N=10000 th=30 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (4.7s)
+[02:03:08] (5/12) dx=5 N=10000 th=0 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (4.5s)
+[02:03:12] (6/12) dx=5 N=10000 th=30 {'aug_smear_sigma_mm': 0}: N=10000 R=200000 K=1 (4.3s)
+[02:03:18] (7/12) dx=150 N=10000 th=0 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (5.7s)
+[02:03:23] (8/12) dx=150 N=10000 th=30 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (4.7s)
+[02:03:28] (9/12) dx=50 N=10000 th=0 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (5.0s)
+[02:03:32] (10/12) dx=50 N=10000 th=30 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (4.8s)
+[02:03:37] (11/12) dx=5 N=10000 th=0 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (4.6s)
+[02:03:41] (12/12) dx=5 N=10000 th=30 {'aug_smear_sigma_mm': 50}: N=10000 R=200000 K=1 (4.3s)
+[02:03:41] Finished 2026-12-10T02:03:41, 62.3s -> /n/home11/zimani/emd_paper/results/studies/st_timing/logs/trials.csv
+Run directory: /n/home11/zimani/emd_paper/results/studies/st_timing

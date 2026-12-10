@@ -1,0 +1,26 @@
+# Direction dependence of FND at sub-degree offsets, for Paper C's direction section (sec:isotropy).
+# With same_samples, continuous-readout FND is equivariant on its 1-deg scan grid (README, "Angle
+# sweep uses one dataset for all angles"): only theta_true mod 1 deg changes its result. Max's
+# full360 sweep alternated between two FND spreads at integer and half-integer angles (5.42 vs
+# 8.69 deg at 5 mm, parabolic refinement). This study asks whether the |sin| fit (Zev, 2026-12-09)
+# removes that alternation: theta_true at quarter-degree offsets, parabola and |sin| fit on shared
+# loss curves, centroids as the paired reference. Lattice orientation (0-45 deg) for the cell
+# centroid and EMD is in paper_angle.
+#   python run.py configs/paper_angle_fnd.yaml --jobs N      (CPU only)
+#   sbatch slurm/paper_angle_fnd.sh
+# seed 24: unused by any other study.
+name: paper_angle_fnd
+seed: 24
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [300, 3000, 10000]
+  theta_true: [0, 0.25, 0.5, 0.75]
+  same_samples: true
+  K: 500
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  centroid_disc: {type: centroid, discrete: true}
+  fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic}
+  fnd_sine:      {type: fnd, scan: [-180, 179, 1], refine: sine}
+plots:
+  - {figure: angle}

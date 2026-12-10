@@ -1,0 +1,24 @@
+# Paper-grade successor of `landscape` (Paper C Fig. "objective shapes",
+# fig:zev_landscape_comparison_20261202): the same five objectives the figure shows, full circle
+# in 1-deg steps, K = 200 (was K = 15, 0-180 deg in 10-deg steps). N = 10k measured events against
+# an independent N = 10k reference, as in the caption. CPU only.
+# Sinkhorn is in landscape_paper_sinkhorn (same seed and draws, K = 20): at 1.7 s per angle per trial
+# on an A100 MIG slice (interactive job 879366) it would take ~68 GPU-h at K = 200; the other four
+# objectives together take ~0.015 s.
+#   python run.py configs/landscape_paper.yaml --jobs 2
+#   sbatch slurm/landscape_paper.sh
+# seed 20: unused by any other study.
+name: landscape_paper
+kind: landscape          # writes landscape.csv (loss per phi) instead of trials.csv
+seed: 20
+sweep:
+  pitch_mm: [150, 5]
+  N: [10000]
+  K: 200
+methods:
+  image_l2:     {type: image_l2,     scan: [-180, 179, 1]}
+  fnd:          {type: fnd,          scan: [-180, 179, 1]}
+  emd_paired:   {type: emd_paired,   scan: [-180, 179, 1]}
+  emd_sliced:   {type: emd_sliced,   n_proj: 32, scan: [-180, 179, 1]}
+plots:
+  - {figure: landscape}

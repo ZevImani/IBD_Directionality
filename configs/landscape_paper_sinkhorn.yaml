@@ -1,0 +1,17 @@
+# Sinkhorn curve for Paper C's objective-shapes figure, split from landscape_paper because of cost:
+# 1.7 s per angle per trial on an A100 MIG slice (interactive job 879366), so K = 20 here
+# (~7 h) instead of 200. Same seed, so trials 0-19 use the same draws as landscape_paper's first 20.
+# The figure averages min-max normalized curves, so K = 20 fixes the shape.
+#   python run.py configs/landscape_paper_sinkhorn.yaml --jobs 1      (GPU node)
+#   sbatch slurm/landscape_paper_sinkhorn.sh
+name: landscape_paper_sinkhorn
+kind: landscape          # writes landscape.csv (loss per phi) instead of trials.csv
+seed: 20
+sweep:
+  pitch_mm: [150, 5]
+  N: [10000]
+  K: 20
+methods:
+  emd_sinkhorn: {type: emd_sinkhorn, scan: [-180, 179, 1]}            # GPU (geomloss)
+plots:
+  - {figure: landscape}

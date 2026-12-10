@@ -1,0 +1,63 @@
+name: st
+seed: 22
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 10000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 1
+augment:
+  apply_to: both
+  steps:
+  - type: smear
+    sigma_mm:
+    - 0
+    - 50
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_sine:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+  emd_sliced_t20:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+  emd_sliced_disc_t20:
+    type: emd_sliced
+    discrete: true
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    min_pitch: 50
+    ref_mult: 20
+plots:
+- figure: smearing

@@ -55,7 +55,8 @@ def plabel(p):
 # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
 METHOD_LABELS = {
     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
-    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
+    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
@@ -269,7 +270,8 @@ def _paired_sigmas(t, methods, ref, n_boot, rng):
 
 @figure("methods")
 def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000,
-                    fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row"):
+                    fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row", size=None,
+                    legend="panel"):
     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
@@ -279,7 +281,21 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
     fallback: {method: substitute} drawn at pitches where the method has no trials (e.g. the cell-hop
     EMD and CNN have none at 5 mm, so their continuous versions stand in). panels: which of "sigma",
     "theta", "ratio" to draw. by_pitch: "row" (one row per pitch) or "col" (one column per pitch,
-    one row per panel: the compact paper layout)."""
+    one row per panel: the compact paper layout). size: [width, height] in inches, drawn at print
+    size with 8 pt text (the Frontiers text width is 7.0 in); legend: "panel" (one per pitch) or
+    "top" (one shared legend above the panels)."""
+    with plt.rc_context(_PRINT_RC if size else {}):
+        return _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch,
+                                size, legend)
+
+
+# Text sizes for figures drawn at their printed size (size=[w, h] in inches).
+_PRINT_RC = {"font.size": 8, "axes.titlesize": 8.5, "axes.labelsize": 8, "xtick.labelsize": 7.5,
+             "ytick.labelsize": 7.5, "legend.fontsize": 7.5, "axes.linewidth": 0.8,
+             "grid.linewidth": 0.5}
+
+
+def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch, size, legend):
     import pandas as pd
     t = run.trials
     if t is None:
@@ -292,8 +308,10 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
     rng = np.random.default_rng(0)
     styles = {m: _method_style(run, m) for m in ms_all + [v for v in fallback.values() if v]}
     npan = len(panels)
+    sc = 0.6 if size else 1.0                    # marker / line scale at print size
     if by_pitch == "col":
-        fig, axs = plt.subplots(npan, len(pitches), figsize=(5.4 * len(pitches), 4.4 * npan), squeeze=False)
+        fig, axs = plt.subplots(npan, len(pitches), figsize=size or (5.4 * len(pitches), 4.4 * npan),
+                                squeeze=False)
         grid = [axs[:, i] for i in range(len(pitches))]
     else:
         fig, axs = plt.subplots(len(pitches), npan, figsize=(16 * npan / 3, 4.6 * len(pitches)), squeeze=False)
@@ -328,28 +346,28 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
             fam, readout = styles[m]
             c = FAMILY_COLORS.get(fam, "#52514e")
             st = READOUT_STYLE[readout]
-            kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
-                      mfc=st["mfc"] or c, mew=1.6, label=mlabel(m))
+            kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6 * sc, lw=2 * sc,
+                      mfc=st["mfc"] or c, mew=1.6 * sc, label=mlabel(m))
             sq = np.sqrt(d["N"])
             row[0].plot(d["N"], d["sigma"], **kw)
             lo, hi = ratio_range
             in_range = m == ref or "ratio" not in d or d["ratio"].between(lo, hi).any()
             if in_range:  # Theta and ratio panels zoom on the competitive methods
                 row[1].errorbar(d["N"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
-                                (d["sigma_hi"] - d["sigma"]) * sq], capsize=3, **kw)
+                                (d["sigma_hi"] - d["sigma"]) * sq], capsize=3 * sc, **kw)
                 theta_span += [(d["sigma_lo"] * sq).min(), (d["sigma_hi"] * sq).max()]
                 if m != ref and "ratio" in d:
                     row[2].errorbar(d["N"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
-                                    capsize=3, **kw)
+                                    capsize=3 * sc, **kw)
             else:
                 off_scale.append((m, (d["sigma"] * sq).min(), (d["sigma"] * sq).max(),
                                   d["ratio"].min(), d["ratio"].max()))
         Ns = np.array(sorted(tp["N"].unique()), float)
         for lab, cb in bounds.items():
             ls = "-" if lab.startswith("cell") else ":"
-            row[0].plot(Ns, cb / np.sqrt(Ns), color="#52514e", ls=ls, lw=1.2, label=lab + r" $/\sqrt{N}$")
-            row[1].axhline(cb, color="#52514e", ls=ls, lw=1.2, label=lab)
-        row[2].axhline(1.0, color="#52514e", lw=1.2)
+            row[0].plot(Ns, cb / np.sqrt(Ns), color="#52514e", ls=ls, lw=1.2 * sc, label=lab + r" $/\sqrt{N}$")
+            row[1].axhline(cb, color="#52514e", ls=ls, lw=1.2 * sc, label=lab)
+        row[2].axhline(1.0, color="#52514e", lw=1.2 * sc)
         row[2].set_ylim(*ratio_range)
         if theta_span:
             a, b = min(theta_span + list(bounds.values())), max(theta_span + list(bounds.values()))
@@ -357,9 +375,9 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
         for m, t_lo, t_hi, r_lo, r_hi in off_scale:
             for ax, txt in ((row[1], f"{t_lo:.0f}-{t_hi:.0f}"), (row[2], f"{r_lo:.2f}-{r_hi:.2f}")):
                 ax.text(0.02, 0.03, f"off scale: {mlabel(m)} {txt}", transform=ax.transAxes,
-                        fontsize=8.5, color="#52514e")
+                        fontsize=7 if size else 8.5, color="#52514e")
         K = int(stats["K"].min()) if not stats.empty else 0
-        title = (f"{plabel(p)}, K = {tp['trial'].nunique()} per N" if by_pitch == "col"
+        title = (plabel(p) if size else f"{plabel(p)}, K = {tp['trial'].nunique()} per N" if by_pitch == "col"
                  else f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
         row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]", title=title)
         row[1].set(xscale="log", ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
@@ -368,9 +386,97 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
                    title=f"ratio to {mlabel(ref)} (95% CI)" if by_pitch == "row" else "")
         for ax in P.values():
             ax.set_xlabel(r"usable events $N$")
-        row[0].legend(fontsize=8.5, loc="upper right")
-    fig.tight_layout()
+        if legend == "panel":
+            row[0].legend(fontsize=8.5, loc="upper right")
+    if size and by_pitch == "col":                # print layout: y labels on the left column only
+        for ax in axs[:, 1:].flat:
+            ax.set_ylabel("")
+        if "ratio" in panels:
+            axs[list(panels).index("ratio"), 0].set_ylabel(r"$\sigma_\theta$ / " + mlabel(ref))
+    if legend == "top":                           # one legend for all pitches, above the panels
+        seen = {}
+        for ax in fig.axes:
+            for h, lab in zip(*ax.get_legend_handles_labels()):
+                seen.setdefault(lab, h)
+        fig.tight_layout(rect=(0, 0, 1, 0.97))
+        fig.legend(seen.values(), seen.keys(), loc="lower center", bbox_to_anchor=(0.5, 0.97),
+                   ncol=4, frameon=False, handlelength=2.6, columnspacing=1.2)
+    else:
+        fig.tight_layout()
+    if size:
+        fig._panel_fontsize = 9
     return fig
+
+
+@figure("exposure_pitch")
+def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2):
+    """sigma_theta vs incident events n_inc = N/eps (x='n_total'; x='N' gives usable events), one
+    panel per method, pitches overlaid in their colours. Each pitch also gets its Cramer-Rao bound
+    Theta_CRLB / sqrt(eps n_inc) for the readout that method uses there (_crlb_bound: cell-hop
+    where resolved, else continuous), thin and dotted, so a panel shows how close each pitch comes
+    to its own limit. sigma is pooled over theta_true (residuals centred per angle) with a 95%
+    bootstrap over trials (_paired_sigmas). fallback: {method: substitute} where a method has no
+    trials at a pitch (e.g. cell-hop EMD/CNN at 5 mm -> their continuous versions, drawn dashed).
+    Drawn at print size (size in inches, 8 pt text)."""
+    with plt.rc_context(_PRINT_RC):
+        t = run.trials
+        if t is None:
+            raise ValueError("needs trials (per-trial estimates)")
+        if "sweep_var" in t:
+            t = t[t["sweep_var"] == x]
+        if t.empty:
+            raise ValueError(f"no trials with sweep_var == {x!r} (sweep the config over n_total)")
+        fallback = fallback or {}
+        ms = _methods(t, methods)
+        pitches = sorted(t["pitch_mm"].unique(), reverse=True)
+        rng = np.random.default_rng(0)
+        nrow = int(np.ceil(len(ms) / ncol))
+        fig, axs = plt.subplots(nrow, ncol, figsize=size, sharex=True, sharey=True, squeeze=False)
+        for ax in axs.flat[len(ms):]:
+            ax.set_visible(False)
+        xs_all = []
+        for ax, m in zip(axs.flat, ms):
+            for p in pitches:
+                tp = t[t.pitch_mm == p]
+                mm = m if m in set(tp["method"]) else fallback.get(m)
+                if mm not in set(tp["method"]):
+                    continue
+                fam, ro = _method_style(run, mm)
+                st = READOUT_STYLE[ro]
+                rows = []
+                for xv, g in tp.groupby(x):
+                    v = _paired_sigmas(g, [mm], None, n_boot, rng).get(mm)
+                    if v and np.isfinite(v["sigma"]):
+                        rows.append(dict(x=xv, N=g["N"].iloc[0], **v))
+                if not rows:
+                    continue
+                d = sorted(rows, key=lambda r: r["x"])
+                X = np.array([r["x"] for r in d], float)
+                S = np.array([r["sigma"] for r in d])
+                lo = S - np.array([r["sigma_lo"] for r in d])
+                hi = np.array([r["sigma_hi"] for r in d]) - S
+                c = pcolor(p)
+                ax.errorbar(X, S, yerr=[lo, hi], color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"),
+                            ms=3.6, lw=1.2, mfc=st["mfc"] or c, mew=1.0, capsize=1.8)
+                cb, _ = _crlb_bound(p, ro)
+                if np.isfinite(cb):
+                    Nn = np.array([r["N"] for r in d], float)
+                    ax.plot(X, cb / np.sqrt(Nn), color=c, ls=":", lw=1.0)
+                xs_all += list(X)
+            ax.set(xscale="log", yscale="log", title=mlabel(m, short=True))
+        for ax in axs[-1]:
+            ax.set_xlabel(r"incident events $n_{\rm inc} = N/\epsilon$" if x == "n_total" else r"usable events $N$")
+        for ax in axs[:, 0]:
+            ax.set_ylabel(r"$\sigma_\theta$ [deg]")
+        h = [Line2D([], [], color=pcolor(p), lw=1.6, label=plabel(p)) for p in pitches]
+        h += [Line2D([], [], color="#52514e", lw=1.2, label="cell readout"),
+              Line2D([], [], color="#52514e", lw=1.2, ls="--", mfc="white", label="continuous readout"),
+              Line2D([], [], color="#52514e", lw=1.0, ls=":", label=r"CRLB$/\sqrt{\epsilon\, n_{\rm inc}}$")]
+        fig.tight_layout(rect=(0, 0, 1, 0.95))
+        fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, 0.95), ncol=6, frameon=False,
+                   handlelength=2.4, columnspacing=1.0)
+        fig._panel_fontsize = 9
+        return fig
 
 
 @figure("angle")
@@ -1237,7 +1343,7 @@ def _panel_labels(fig):
         put = a.text2D if hasattr(a, "zaxis") else a.text
         tag = chr(65 + i) if i < 26 else chr(64 + i // 26) + chr(65 + i % 26)   # ..., Z, AA, AB, ...
         put(0.0, 1.02, f"({tag})", transform=a.transAxes, ha="left", va="bottom",
-            fontsize=13, fontweight="bold")
+            fontsize=getattr(fig, "_panel_fontsize", 13), fontweight="bold")
 
 
 def make_plots(run, only=None, formats=("png",), panel_labels=True, **overrides):

@@ -1,0 +1,77 @@
+[14:11:06] Started 2026-12-10T14:11:06 on holygpu8a27103.rc.fas.harvard.edu | slurm job 1123034 | python 3.8.12, numpy 1.24.4 | run.py configs/capacity_paper.yaml --jobs 2
+[14:11:07] git 8f79cf91d51c6f703a2481d2335e5c8e0c835ea0 (main, DIRTY: 9 tracked file(s) changed outside results/: README.md, ROADMAP.md, configs/capacity_paired.yaml, dirreco/data.py, dirreco/engine.py, dirreco/methods/cnn.py, dirreco/methods/template.py, dirreco/plots.py ...; diff in logs/git_diff_20261210T141106.patch)
+[14:11:07] Loading events ({'max_events': 2000000, 'ref_from': 2000000}) ...
+[14:11:17] Reference pool: events [2,000,000, end) = 6,999,997 events
+[14:11:18] 2,000,000 events | 60 grid points x K=200 | methods: centroid_cont, centroid_disc, fnd_sine, fnd_sine_t20, emd_sliced_t20, emd_sliced_disc_t20, cnn_cont, cnn_disc | jobs=2
+[14:14:47] (1/60) dx=150 n_total=100000 th=0: N=7665 R=153300 K=200 (208.6s)
+[14:14:51] (2/60) dx=150 n_total=100000 th=30: N=7665 R=153300 K=200 (213.2s)
+[14:47:27] (3/60) dx=50 n_total=100000 th=0: N=69982 R=1399640 K=200 (1960.9s)
+[14:47:58] (4/60) dx=50 n_total=100000 th=30: N=69982 R=1399640 K=200 (1987.0s)
+[14:58:50] (5/60) dx=150 n_total=30000 th=0: N=2300 R=46000 K=200 (69.1s)
+[14:58:54] (6/60) dx=150 n_total=30000 th=30: N=2300 R=46000 K=200 (72.3s)
+[15:08:55] (7/60) dx=50 n_total=30000 th=0: N=20994 R=419880 K=200 (604.8s)
+[15:09:16] (8/60) dx=50 n_total=30000 th=30: N=20994 R=419880 K=200 (622.3s)
+[15:17:09] (9/60) dx=5 n_total=30000 th=0: N=29876 R=597520 K=200 (493.4s)
+[15:17:33] (10/60) dx=5 n_total=30000 th=30: N=29876 R=597520 K=200 (497.3s)
+[15:22:00] (11/60) dx=150 N=10000 th=0: N=10000 R=200000 K=200 (291.6s)
+[15:22:26] (12/60) dx=150 n_total=10000 th=0: N=767 R=15340 K=200 (26.2s)
+[15:22:34] (13/60) dx=150 N=10000 th=30: N=10000 R=200000 K=200 (300.6s)
+[15:22:52] (14/60) dx=150 n_total=10000 th=30: N=767 R=15340 K=200 (26.0s)
+[15:27:45] (15/60) dx=50 N=10000 th=0: N=10000 R=200000 K=200 (311.3s)
+[15:27:50] (16/60) dx=50 N=10000 th=30: N=10000 R=200000 K=200 (297.4s)
+[15:31:29] (17/60) dx=50 n_total=10000 th=30: N=6998 R=139960 K=200 (219.5s)
+[15:31:31] (18/60) dx=50 n_total=10000 th=0: N=6998 R=139960 K=200 (225.4s)
+[15:34:32] (19/60) dx=5 N=10000 th=0: N=10000 R=200000 K=200 (183.2s)
+[15:34:37] (20/60) dx=5 N=10000 th=30: N=10000 R=200000 K=200 (185.7s)
+[15:37:32] (21/60) dx=5 n_total=10000 th=0: N=9959 R=199180 K=200 (179.4s)
+[15:37:37] (22/60) dx=5 n_total=10000 th=30: N=9959 R=199180 K=200 (180.4s)
+[15:38:57] (23/60) dx=150 N=3000 th=0: N=3000 R=60000 K=200 (85.1s)
+[15:39:10] (24/60) dx=150 n_total=3000 th=0: N=230 R=4600 K=200 (12.9s)
+[15:39:11] (25/60) dx=150 N=3000 th=30: N=3000 R=60000 K=200 (94.0s)
+[15:39:23] (26/60) dx=150 n_total=3000 th=30: N=230 R=4600 K=200 (12.8s)
+[15:40:47] (27/60) dx=50 N=3000 th=0: N=3000 R=60000 K=200 (96.2s)
+[15:40:59] (28/60) dx=50 N=3000 th=30: N=3000 R=60000 K=200 (96.2s)
+[15:41:50] (29/60) dx=50 n_total=3000 th=0: N=2099 R=41980 K=200 (62.8s)
+[15:41:59] (30/60) dx=50 n_total=3000 th=30: N=2099 R=41980 K=200 (60.0s)
+[15:42:50] (31/60) dx=5 N=3000 th=0: N=3000 R=60000 K=200 (59.5s)
+[15:42:56] (32/60) dx=5 N=3000 th=30: N=3000 R=60000 K=200 (56.5s)
+[15:43:50] (33/60) dx=5 n_total=3000 th=0: N=2988 R=59760 K=200 (60.2s)
+[15:43:52] (34/60) dx=5 n_total=3000 th=30: N=2988 R=59760 K=200 (56.5s)
+[15:44:23] (35/60) dx=150 N=1000 th=30: N=1000 R=20000 K=200 (30.3s)
+[15:44:23] (36/60) dx=150 N=1000 th=0: N=1000 R=20000 K=200 (33.0s)
+[15:44:37] (37/60) dx=150 n_total=1000 th=0: N=77 R=1540 K=200 (14.5s)
+[15:44:37] (38/60) dx=150 n_total=1000 th=30: N=77 R=1540 K=200 (14.6s)
+[15:45:10] (39/60) dx=50 N=1000 th=0: N=1000 R=20000 K=200 (32.4s)
+[15:45:10] (40/60) dx=50 N=1000 th=30: N=1000 R=20000 K=200 (32.6s)
+[15:45:35] (41/60) dx=50 n_total=1000 th=0: N=700 R=14000 K=200 (25.6s)
+[15:45:36] (42/60) dx=50 n_total=1000 th=30: N=700 R=14000 K=200 (25.7s)
+[15:46:01] (43/60) dx=5 N=1000 th=0: N=1000 R=20000 K=200 (26.1s)
+[15:46:03] (44/60) dx=5 N=1000 th=30: N=1000 R=20000 K=200 (27.3s)
+[15:46:27] (45/60) dx=5 n_total=1000 th=0: N=996 R=19920 K=200 (25.6s)
+[15:46:29] (46/60) dx=5 n_total=1000 th=30: N=996 R=19920 K=200 (26.4s)
+[15:46:43] (47/60) dx=150 N=300 th=0: N=300 R=6000 K=200 (15.8s)
+[15:46:46] (48/60) dx=150 N=300 th=30: N=300 R=6000 K=200 (16.4s)
+[15:47:00] (49/60) dx=50 N=300 th=0: N=300 R=6000 K=200 (16.8s)
+[15:47:03] (50/60) dx=50 N=300 th=30: N=300 R=6000 K=200 (16.9s)
+[15:47:16] (51/60) dx=5 N=300 th=0: N=300 R=6000 K=200 (16.7s)
+[15:47:20] (52/60) dx=5 N=300 th=30: N=300 R=6000 K=200 (17.8s)
+[15:47:30] (53/60) dx=150 N=100 th=0: N=100 R=2000 K=200 (13.2s)
+[15:47:35] (54/60) dx=150 N=100 th=30: N=100 R=2000 K=200 (14.2s)
+[15:47:44] (55/60) dx=50 N=100 th=0: N=100 R=2000 K=200 (14.5s)
+[15:47:49] (56/60) dx=50 N=100 th=30: N=100 R=2000 K=200 (14.2s)
+[15:47:59] (57/60) dx=5 N=100 th=0: N=100 R=2000 K=200 (15.0s)
+[15:48:03] (58/60) dx=5 N=100 th=30: N=100 R=2000 K=200 (14.2s)
+[16:42:58] Started 2026-12-10T16:42:58 on holygpu7c26305.rc.fas.harvard.edu | slurm job 1179133 | python 3.8.12, numpy 1.24.4 | run.py configs/capacity_paper.yaml --jobs 2 --resume
+[16:42:59] git 8f79cf91d51c6f703a2481d2335e5c8e0c835ea0 (main, DIRTY: 9 tracked file(s) changed outside results/: README.md, ROADMAP.md, configs/capacity_paired.yaml, dirreco/data.py, dirreco/engine.py, dirreco/methods/cnn.py, dirreco/methods/template.py, dirreco/plots.py ...; diff in logs/git_diff_20261210T164258.patch)
+[16:42:59] Loading events ({'max_events': 2000000, 'ref_from': 2000000}) ...
+[16:42:59] Reference pool: events [2,000,000, end) = 6,999,997 events
+[16:43:00] 2,000,000 events | 60 grid points x K=200 | methods: centroid_cont, centroid_disc, fnd_sine, fnd_sine_t20, emd_sliced_t20, emd_sliced_disc_t20, cnn_cont, cnn_disc | jobs=2
+[16:43:01] Resuming: 58 of 60 grid points already in trials.csv, 2 to run
+[17:08:13] (1/2) dx=5 n_total=100000 th=0: N=99586 R=1991720 K=200 (1512.4s)
+[17:08:27] (2/2) dx=5 n_total=100000 th=30: N=99586 R=1991720 K=200 (1525.9s)
+[17:08:27] Finished 2026-12-10T17:08:27, 1526.2s -> /n/home11/zimani/emd_paper/results/studies/capacity_paper/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paper/plots/capacity_pitch.png
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paper/plots/exposure_pitch.png
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paper/plots/fnd_reference.png
+[plot] /n/home11/zimani/emd_paper/results/studies/capacity_paper/plots/methods.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/capacity_paper

@@ -1,0 +1,470 @@
+diff --git a/ROADMAP.md b/ROADMAP.md
+index 5e6b25c..aa94a12 100644
+--- a/ROADMAP.md
++++ b/ROADMAP.md
+@@ -95,12 +95,12 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity
+ - [ ] The "Algorithmic Capacity vs. Operational Exposure" section has the same paragraph twice (draft lines 521 and 524).
+ - [ ] **Abstract and Conclusions: replace "W1 saturates the CRLB"** with the `emd_crlb` result. W1 reaches the bound only with a near-noiseless template, where it equals the centroid. The two-sample W1 sits at η ≈ ½.
+ - [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
+-- [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° capacity/exposure comparison, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
++- [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° exposure figure and comparison table (capacity redone 2026-12-10 with `capacity_paired`), the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
+ - [x] Landscape figure at paper grade: `landscape_paper` (K = 200, job 892273) + `landscape_paper_sinkhorn` (K = 20, job 892277, 1 h 22 min on 2 A100s), done 2026-12-10; README issue 13.
+   - [x] Fig. 2 with Sinkhorn overlaid: `landscape_paper/plots/landscape_all.png` (`landscape` figure, `sources:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/landscape_paper_landscape_all.pdf`.
+   - [x] Fig. 4 remake: `capacity_paired/plots/capacity_pitch.png` (`methods` figure, `by_pitch: col`, `fallback:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/capacity_paired_capacity_pitch.pdf`.
+ - [x] Paper-grade reruns done 2026-12-10 (jobs 892281/892284/892286; README issue 13): `smearing_paper`, `capacity_paired`, `paper_angle_fnd`. FND shows no θ_true mod 1° dependence at K = 500; Max's 5 mm alternation is consistent with K = 10 noise.
+-  - [ ] Put the new numbers and figures into the draft (smearing section, capacity figure, direction section, objective-shapes figure) via `/paper`.
++  - [ ] Put the new numbers and figures into the draft via `/paper`. Done 2026-12-10: capacity figure (+ its Results paragraph) and objective-shapes figure. Left: smearing section, direction section, exposure figure (redraw from `capacity_paired` with n_inc = N/ε, plot only), Fig. 4 fonts (drawn 16 in wide, ~3–4 pt at page width).
+ - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
+ - [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
+ - [x] The same check on cell-hop readout (`emd_slices_cellhop`, 2026-12-10, job 832404): 8 and 32 projections match 180 within 0.4%, every 95% interval contains 1 (README EMD notes).
+diff --git a/configs/capacity_paired.yaml b/configs/capacity_paired.yaml
+index 35d552e..e7a611a 100644
+--- a/configs/capacity_paired.yaml
++++ b/configs/capacity_paired.yaml
+@@ -38,5 +38,5 @@ plots:
+   - {figure: capacity, name: capacity_disc, methods: [fnd_sine, emd_sliced_disc_t20, cnn_disc], ref: centroid_disc}
+   - {figure: capacity, name: capacity_cont, methods: [fnd_sine, emd_sliced_t20, cnn_cont], ref: centroid_cont}
+   # Paper C Fig. 4 (fig:capacity): one column per pitch, cell readout; at 5 mm (no cell-hop EMD/CNN) the continuous ones stand in
+-  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col}
++  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top}
+   - {figure: methods, name: methods, methods: [centroid_disc, fnd_sine, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc}
+diff --git a/dirreco/data.py b/dirreco/data.py
+index db87809..1bf263c 100644
+--- a/dirreco/data.py
++++ b/dirreco/data.py
+@@ -79,15 +79,17 @@ def pool_size(vertices=None, captures=None, capture_offset=None, max_events=None
+     return min(n, int(max_events)) if max_events else n
+ 
+ 
+-def load_events(vertices=None, captures=None, capture_offset=None, max_events=None):
+-    """Load the paired MC pool. Paths are relative to the repo root unless absolute."""
++def load_events(vertices=None, captures=None, capture_offset=None, max_events=None, first_event=0):
++    """Load the paired MC pool, events [first_event, max_events) (max_events counts from event 0).
++    Paths are relative to the repo root unless absolute."""
+     vertices, captures, off = _pool_paths(vertices, captures, capture_offset)
+     v = np.load(vertices)
+     c = np.load(captures)
+     n = min(len(v), len(c) - off)
+     if max_events:
+         n = min(n, int(max_events))
+-    return Events(v[:n], c[off:off + n])
++    a = int(first_event)
++    return Events(v[a:n], c[off + a:off + n])
+ 
+ 
+ def theta0(events):
+diff --git a/dirreco/engine.py b/dirreco/engine.py
+index 38d88c4..40475b1 100644
+--- a/dirreco/engine.py
++++ b/dirreco/engine.py
+@@ -30,6 +30,7 @@ from .methods.template import ScanMethod
+ 
+ # Worker globals (inherited through fork, so the 450 MB pool is shared, not copied).
+ _POOL = None
++_REF = None     # separate reference pool (data.ref_from), else None: references come from _POOL
+ _CFG = None
+ _METHODS = None
+ _AUGS = None
+@@ -92,7 +93,8 @@ def _pools(ai):
+             meas = aug.apply(_POOL, steps, rng)
+             ref = meas if _CFG.get("augment", {}).get("apply_to", "both") == "both" else _POOL
+         else:
+-            meas = ref = _POOL
++            meas = _POOL
++            ref = _REF if _REF is not None else _POOL
+         _CACHE[key] = (meas, ref)
+     return _CACHE[key]
+ 
+@@ -130,14 +132,16 @@ def _run_task(task):
+     m_ok, r_ok, eff, th0 = _usable(ai, geom)
+     N = val if var == "N" else int(round(val * eff))
+     tag = f"dx={pitch:g} {var}={val} th={th:g} {_AUGS[ai][0] or ''}".strip()
+-    if N < cfg["sweep"].get("min_N", 5) or min(len(m_ok), len(r_ok)) < 2 * N:
++    separate = _REF is not None
++    if N < cfg["sweep"].get("min_N", 5) or (len(m_ok) < N or len(r_ok) < N if separate
++                                            else min(len(m_ok), len(r_ok)) < 2 * N):
+         return tid, [], f"[skip] {tag}: N={N}, usable={len(m_ok)}"
+     base = dict(pitch_mm=pitch, grid_size=geom.grid_size, sweep_var=var, N=N,
+                 n_total=(val if var == "n_total" else N / eff), theta_true=th,
+                 eff=eff, theta0=th0, **_AUGS[ai][0])
+     # Reference size: the largest ref_mult among methods that run here and fit in the pool.
+     # Methods with a smaller ref_mult use the first N * ref_mult reference events.
+-    avail = min(len(m_ok), len(r_ok))
++    avail = len(r_ok) + N if separate else min(len(m_ok), len(r_ok))
+     active, too_big = {}, []
+     for label, m in _METHODS.items():
+         if not m.applicable(N, geom):
+@@ -154,7 +158,10 @@ def _run_task(task):
+     rng = np.random.default_rng([cfg["seed"], 1, sid] if same else [cfg["seed"], 2, tid])
+     rows = []
+     for k in range(cfg["sweep"]["K"]):
+-        mi, ri = _draw(rng, m_ok, r_ok, N, R)
++        if separate:
++            mi, ri = rng.choice(m_ok, N, replace=False), rng.choice(r_ok, R, replace=False)
++        else:
++            mi, ri = _draw(rng, m_ok, r_ok, N, R)
+         meas = meas_pool.take(mi).rotated(th)
+         ref_all = ref_pool.take(ri)
+         refs = {}
+@@ -193,11 +200,25 @@ def _init_worker():
+ 
+ 
+ # ----------------------------------------------------------------------------- driver
++def _data_args(cfg):
++    """(load_events kwargs of the measurement pool, ref_from). data.ref_from: k draws every
++    reference (template) from events [k, end) instead of the measurement pool, e.g. above a CNN's
++    holdout, so large templates fit while the measured events stay held out. Needs k >= max_events."""
++    d = dict(cfg.get("data") or {})
++    ref_from = d.pop("ref_from", None)
++    if ref_from is not None:
++        if not d.get("max_events") or int(ref_from) < int(d["max_events"]):
++            raise ValueError("data.ref_from must be >= data.max_events (disjoint pools)")
++        if cfg.get("augment"):
++            raise ValueError("data.ref_from does not support augment")
++    return d, ref_from
++
++
+ def preflight(cfg):
+     """Cheap checks before anything is written or deleted: every method builds, the data
+     files exist, and each method accepts the pool (Method.check_pool). Raises on failure."""
+     methods = {label: build(label, spec) for label, spec in cfg["methods"].items()}
+-    n = pool_size(**(cfg.get("data") or {}))
++    n = pool_size(**_data_args(cfg)[0])
+     for label, m in methods.items():
+         m.check_pool(label, n, cfg.get("data"))
+     expand_augments(cfg.get("augment"))
+@@ -289,7 +310,7 @@ def run(cfg, out_dir, jobs=1, resume=False):
+     resume=True keeps the grid points already in trials.csv and runs only the rest. Seeds are
+     per task (or per sample stream with same_samples), so the result is identical to an
+     uninterrupted run; run.py checks that the config matches the saved one."""
+-    global _POOL, _CFG, _METHODS, _AUGS
++    global _POOL, _REF, _CFG, _METHODS, _AUGS
+     out_dir = Path(out_dir)
+     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
+     cfg.setdefault("seed", int(time.time()) % 2**31)
+@@ -309,8 +330,14 @@ def run(cfg, out_dir, jobs=1, resume=False):
+         f" numpy {np.__version__} | {' '.join(sys.argv)}")
+     log(git_receipt(out_dir / "logs", f"{started:%Y%m%dT%H%M%S}"))
+     log(f"Loading events ({cfg.get('data') or 'default dataset'}) ...")
+-    _POOL = load_events(**(cfg.get("data") or {}))
++    data, ref_from = _data_args(cfg)
++    _POOL = load_events(**data)
+     _POOL.disp                     # computed once here, so forked workers share it instead of each copying
++    _REF = None
++    if ref_from is not None:
++        _REF = load_events(**{k: v for k, v in data.items() if k != "max_events"}, first_event=ref_from)
++        _REF.disp
++        log(f"Reference pool: events [{int(ref_from):,}, end) = {len(_REF):,} events")
+     _CFG = cfg
+     _METHODS = {label: build(label, spec) for label, spec in cfg["methods"].items()}
+     for label, m in _METHODS.items():
+diff --git a/dirreco/methods/cnn.py b/dirreco/methods/cnn.py
+index e5ff651..3b9057a 100644
+--- a/dirreco/methods/cnn.py
++++ b/dirreco/methods/cnn.py
+@@ -13,7 +13,10 @@ IMPORTANT: train/eval separation. The network was trained on events with index >
+ the run stops at start-up otherwise (check_pool). Grid points with N outside the training range
+ (n_min..n_max, 30..10000 so far) are skipped, like pitches without a model.
+ 
+-Options: device (cuda | cpu, default cuda if available), plus the common max_N/min_pitch/max_grid.
++Options: device (cuda | cpu, default cuda if available), chunk (default false: N above the
++training range is skipped; true: such a sample is split into the fewest equal chunks inside the
++range, each chunk gets its own prediction, and the unit vectors are averaged, weighted by chunk
++size), plus the common max_N/min_pitch/max_grid.
+ The model is built lazily in the worker, so CUDA is never initialised before the engine forks.
+ """
+ from pathlib import Path
+@@ -28,10 +31,10 @@ from ..data import REPO
+ class CNN(Method):
+     needs_ref = False
+ 
+-    def __init__(self, checkpoint, device=None, **common):
++    def __init__(self, checkpoint, device=None, chunk=False, **common):
+         import torch
+         super().__init__(**common)
+-        self.device = device
++        self.device, self.chunk = device, bool(chunk)
+         self._ckpts, self._models = {}, {}
+         for path in ([checkpoint] if isinstance(checkpoint, str) else list(checkpoint)):
+             path = Path(path) if Path(path).is_absolute() else REPO / path
+@@ -47,6 +50,8 @@ class CNN(Method):
+         if ck is None or not super().applicable(N, geom):
+             return False
+         a = ck["args"]
++        if self.chunk and N > a.get("n_max", float("inf")):
++            return True
+         return a.get("n_min", 0) <= N <= a.get("n_max", float("inf"))
+ 
+     def check_pool(self, label, n_events, data):
+@@ -79,8 +84,17 @@ class CNN(Method):
+         model, spec, dev = self._model(float(geom.pitch))
+         vtx = torch.as_tensor(meas.vtx[:, :2], dtype=torch.float64, device=dev)
+         cap = torch.as_tensor(meas.cap[:, :2], dtype=torch.float64, device=dev)
+-        img_id = torch.zeros(len(vtx), dtype=torch.long, device=dev)
+-        x, _ = make_images(vtx, cap, img_id, 1, spec)
++        n_max = self._ckpts[float(geom.pitch)]["args"].get("n_max")
++        n = len(vtx)
++        m = int(np.ceil(n / n_max)) if self.chunk and n_max and n > n_max else 1
++        # m equal chunks (sizes differ by at most one event); the draw is already random
++        img_id = torch.as_tensor(np.arange(n) * m // n, dtype=torch.long, device=dev)
++        x, _ = make_images(vtx, cap, img_id, m, spec)
+         with torch.no_grad():
+-            u = model(x)[0].double().cpu().numpy()
++            u = model(x).double().cpu().numpy()
++        if m == 1:
++            u = u[0]
++        else:
++            w = np.bincount(img_id.cpu().numpy(), minlength=m)
++            u = (w[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True)).sum(axis=0)
+         return float(np.degrees(np.arctan2(u[1], u[0])))
+diff --git a/dirreco/methods/template.py b/dirreco/methods/template.py
+index 1c6e50d..831a1a9 100644
+--- a/dirreco/methods/template.py
++++ b/dirreco/methods/template.py
+@@ -228,12 +228,18 @@ class FND(ScanMethod):
+       bin_mm:    histogram bin width, decoupled from the detector pitch (default: the pitch).
+                  The event sample (veto cut, N) still follows the pitch, so runs stay paired.
+       width_mm:  histogram grid width (default: the detector width, 450 mm).
+-      normalise: divide both histograms by their in-grid counts before the norm."""
++      normalise: divide both histograms by their in-grid counts before the norm.
++    ref_mult: k > 1 takes the template from k*N events and scales its counts by N/(kN), i.e. the
++      expected counts of an N-event sample (a near-noiseless template, as EMD's ref_mult). With
++      ref_mult 1 the loss is the plain FND bit for bit."""
+ 
+     def __init__(self, bin_mm=None, width_mm=None, normalise=False, **kw):
+         super().__init__(**kw)
+         self.bin_mm, self.width_mm, self.normalise = bin_mm, width_mm, bool(normalise)
+ 
++    def supports_ref_mult(self):
++        return True
++
+     def loss_options(self):
+         if self.bin_mm is None and self.width_mm is None and not self.normalise:
+             return ()
+@@ -255,6 +261,8 @@ class FND(ScanMethod):
+         H_ref = geom.hist(r[:, 0], r[:, 1]).ravel()
+         if self.normalise:
+             H_ref = H_ref / max(H_ref.sum(), 1.0)
++        elif len(r) != len(meas.disp):          # ref_mult > 1: expected counts of an N-event sample
++            H_ref = H_ref * (len(meas.disp) / len(r))
+         x, y = meas.disp[:, 0], meas.disp[:, 1]
+         out = []
+         for ph in _chunks(self.phis, max(len(x), G2)):
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index 5bb6a4d..950de8b 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -55,7 +55,8 @@ def plabel(p):
+ # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
+ METHOD_LABELS = {
+     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
+-    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
++    "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
++    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
+     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
+     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
+@@ -269,7 +270,8 @@ def _paired_sigmas(t, methods, ref, n_boot, rng):
+ 
+ @figure("methods")
+ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000,
+-                    fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row"):
++                    fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row", size=None,
++                    legend="panel"):
+     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
+     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
+     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
+@@ -279,7 +281,21 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+     fallback: {method: substitute} drawn at pitches where the method has no trials (e.g. the cell-hop
+     EMD and CNN have none at 5 mm, so their continuous versions stand in). panels: which of "sigma",
+     "theta", "ratio" to draw. by_pitch: "row" (one row per pitch) or "col" (one column per pitch,
+-    one row per panel: the compact paper layout)."""
++    one row per panel: the compact paper layout). size: [width, height] in inches, drawn at print
++    size with 8 pt text (the Frontiers text width is 7.0 in); legend: "panel" (one per pitch) or
++    "top" (one shared legend above the panels)."""
++    with plt.rc_context(_PRINT_RC if size else {}):
++        return _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch,
++                                size, legend)
++
++
++# Text sizes for figures drawn at their printed size (size=[w, h] in inches).
++_PRINT_RC = {"font.size": 8, "axes.titlesize": 8.5, "axes.labelsize": 8, "xtick.labelsize": 7.5,
++             "ytick.labelsize": 7.5, "legend.fontsize": 7.5, "axes.linewidth": 0.8,
++             "grid.linewidth": 0.5}
++
++
++def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch, size, legend):
+     import pandas as pd
+     t = run.trials
+     if t is None:
+@@ -292,8 +308,10 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+     rng = np.random.default_rng(0)
+     styles = {m: _method_style(run, m) for m in ms_all + [v for v in fallback.values() if v]}
+     npan = len(panels)
++    sc = 0.6 if size else 1.0                    # marker / line scale at print size
+     if by_pitch == "col":
+-        fig, axs = plt.subplots(npan, len(pitches), figsize=(5.4 * len(pitches), 4.4 * npan), squeeze=False)
++        fig, axs = plt.subplots(npan, len(pitches), figsize=size or (5.4 * len(pitches), 4.4 * npan),
++                                squeeze=False)
+         grid = [axs[:, i] for i in range(len(pitches))]
+     else:
+         fig, axs = plt.subplots(len(pitches), npan, figsize=(16 * npan / 3, 4.6 * len(pitches)), squeeze=False)
+@@ -328,28 +346,28 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+             fam, readout = styles[m]
+             c = FAMILY_COLORS.get(fam, "#52514e")
+             st = READOUT_STYLE[readout]
+-            kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6, lw=2,
+-                      mfc=st["mfc"] or c, mew=1.6, label=mlabel(m))
++            kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6 * sc, lw=2 * sc,
++                      mfc=st["mfc"] or c, mew=1.6 * sc, label=mlabel(m))
+             sq = np.sqrt(d["N"])
+             row[0].plot(d["N"], d["sigma"], **kw)
+             lo, hi = ratio_range
+             in_range = m == ref or "ratio" not in d or d["ratio"].between(lo, hi).any()
+             if in_range:  # Theta and ratio panels zoom on the competitive methods
+                 row[1].errorbar(d["N"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
+-                                (d["sigma_hi"] - d["sigma"]) * sq], capsize=3, **kw)
++                                (d["sigma_hi"] - d["sigma"]) * sq], capsize=3 * sc, **kw)
+                 theta_span += [(d["sigma_lo"] * sq).min(), (d["sigma_hi"] * sq).max()]
+                 if m != ref and "ratio" in d:
+                     row[2].errorbar(d["N"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
+-                                    capsize=3, **kw)
++                                    capsize=3 * sc, **kw)
+             else:
+                 off_scale.append((m, (d["sigma"] * sq).min(), (d["sigma"] * sq).max(),
+                                   d["ratio"].min(), d["ratio"].max()))
+         Ns = np.array(sorted(tp["N"].unique()), float)
+         for lab, cb in bounds.items():
+             ls = "-" if lab.startswith("cell") else ":"
+-            row[0].plot(Ns, cb / np.sqrt(Ns), color="#52514e", ls=ls, lw=1.2, label=lab + r" $/\sqrt{N}$")
+-            row[1].axhline(cb, color="#52514e", ls=ls, lw=1.2, label=lab)
+-        row[2].axhline(1.0, color="#52514e", lw=1.2)
++            row[0].plot(Ns, cb / np.sqrt(Ns), color="#52514e", ls=ls, lw=1.2 * sc, label=lab + r" $/\sqrt{N}$")
++            row[1].axhline(cb, color="#52514e", ls=ls, lw=1.2 * sc, label=lab)
++        row[2].axhline(1.0, color="#52514e", lw=1.2 * sc)
+         row[2].set_ylim(*ratio_range)
+         if theta_span:
+             a, b = min(theta_span + list(bounds.values())), max(theta_span + list(bounds.values()))
+@@ -357,9 +375,9 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+         for m, t_lo, t_hi, r_lo, r_hi in off_scale:
+             for ax, txt in ((row[1], f"{t_lo:.0f}-{t_hi:.0f}"), (row[2], f"{r_lo:.2f}-{r_hi:.2f}")):
+                 ax.text(0.02, 0.03, f"off scale: {mlabel(m)} {txt}", transform=ax.transAxes,
+-                        fontsize=8.5, color="#52514e")
++                        fontsize=7 if size else 8.5, color="#52514e")
+         K = int(stats["K"].min()) if not stats.empty else 0
+-        title = (f"{plabel(p)}, K = {tp['trial'].nunique()} per N" if by_pitch == "col"
++        title = (plabel(p) if size else f"{plabel(p)}, K = {tp['trial'].nunique()} per N" if by_pitch == "col"
+                  else f"angular error ($\\Delta x = {p:g}$ mm, K = {K} per N)")
+         row[0].set(xscale="log", yscale="log", ylabel=r"$\sigma_\theta$ [deg]", title=title)
+         row[1].set(xscale="log", ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
+@@ -368,11 +386,99 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+                    title=f"ratio to {mlabel(ref)} (95% CI)" if by_pitch == "row" else "")
+         for ax in P.values():
+             ax.set_xlabel(r"usable events $N$")
+-        row[0].legend(fontsize=8.5, loc="upper right")
+-    fig.tight_layout()
++        if legend == "panel":
++            row[0].legend(fontsize=8.5, loc="upper right")
++    if size and by_pitch == "col":                # print layout: y labels on the left column only
++        for ax in axs[:, 1:].flat:
++            ax.set_ylabel("")
++        if "ratio" in panels:
++            axs[list(panels).index("ratio"), 0].set_ylabel(r"$\sigma_\theta$ / " + mlabel(ref))
++    if legend == "top":                           # one legend for all pitches, above the panels
++        seen = {}
++        for ax in fig.axes:
++            for h, lab in zip(*ax.get_legend_handles_labels()):
++                seen.setdefault(lab, h)
++        fig.tight_layout(rect=(0, 0, 1, 0.97))
++        fig.legend(seen.values(), seen.keys(), loc="lower center", bbox_to_anchor=(0.5, 0.97),
++                   ncol=4, frameon=False, handlelength=2.6, columnspacing=1.2)
++    else:
++        fig.tight_layout()
++    if size:
++        fig._panel_fontsize = 9
+     return fig
+ 
+ 
++@figure("exposure_pitch")
++def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2):
++    """sigma_theta vs incident events n_inc = N/eps (x='n_total'; x='N' gives usable events), one
++    panel per method, pitches overlaid in their colours. Each pitch also gets its Cramer-Rao bound
++    Theta_CRLB / sqrt(eps n_inc) for the readout that method uses there (_crlb_bound: cell-hop
++    where resolved, else continuous), thin and dotted, so a panel shows how close each pitch comes
++    to its own limit. sigma is pooled over theta_true (residuals centred per angle) with a 95%
++    bootstrap over trials (_paired_sigmas). fallback: {method: substitute} where a method has no
++    trials at a pitch (e.g. cell-hop EMD/CNN at 5 mm -> their continuous versions, drawn dashed).
++    Drawn at print size (size in inches, 8 pt text)."""
++    with plt.rc_context(_PRINT_RC):
++        t = run.trials
++        if t is None:
++            raise ValueError("needs trials (per-trial estimates)")
++        if "sweep_var" in t:
++            t = t[t["sweep_var"] == x]
++        if t.empty:
++            raise ValueError(f"no trials with sweep_var == {x!r} (sweep the config over n_total)")
++        fallback = fallback or {}
++        ms = _methods(t, methods)
++        pitches = sorted(t["pitch_mm"].unique(), reverse=True)
++        rng = np.random.default_rng(0)
++        nrow = int(np.ceil(len(ms) / ncol))
++        fig, axs = plt.subplots(nrow, ncol, figsize=size, sharex=True, sharey=True, squeeze=False)
++        for ax in axs.flat[len(ms):]:
++            ax.set_visible(False)
++        xs_all = []
++        for ax, m in zip(axs.flat, ms):
++            for p in pitches:
++                tp = t[t.pitch_mm == p]
++                mm = m if m in set(tp["method"]) else fallback.get(m)
++                if mm not in set(tp["method"]):
++                    continue
++                fam, ro = _method_style(run, mm)
++                st = READOUT_STYLE[ro]
++                rows = []
++                for xv, g in tp.groupby(x):
++                    v = _paired_sigmas(g, [mm], None, n_boot, rng).get(mm)
++                    if v and np.isfinite(v["sigma"]):
++                        rows.append(dict(x=xv, N=g["N"].iloc[0], **v))
++                if not rows:
++                    continue
++                d = sorted(rows, key=lambda r: r["x"])
++                X = np.array([r["x"] for r in d], float)
++                S = np.array([r["sigma"] for r in d])
++                lo = S - np.array([r["sigma_lo"] for r in d])
++                hi = np.array([r["sigma_hi"] for r in d]) - S
++                c = pcolor(p)
++                ax.errorbar(X, S, yerr=[lo, hi], color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"),
++                            ms=3.6, lw=1.2, mfc=st["mfc"] or c, mew=1.0, capsize=1.8)
++                cb, _ = _crlb_bound(p, ro)
++                if np.isfinite(cb):
++                    Nn = np.array([r["N"] for r in d], float)
++                    ax.plot(X, cb / np.sqrt(Nn), color=c, ls=":", lw=1.0)
++                xs_all += list(X)
++            ax.set(xscale="log", yscale="log", title=mlabel(m, short=True))
++        for ax in axs[-1]:
++            ax.set_xlabel(r"incident events $n_{\rm inc} = N/\epsilon$" if x == "n_total" else r"usable events $N$")
++        for ax in axs[:, 0]:
++            ax.set_ylabel(r"$\sigma_\theta$ [deg]")
++        h = [Line2D([], [], color=pcolor(p), lw=1.6, label=plabel(p)) for p in pitches]
++        h += [Line2D([], [], color="#52514e", lw=1.2, label="cell readout"),
++              Line2D([], [], color="#52514e", lw=1.2, ls="--", mfc="white", label="continuous readout"),
++              Line2D([], [], color="#52514e", lw=1.0, ls=":", label=r"CRLB$/\sqrt{\epsilon\, n_{\rm inc}}$")]
++        fig.tight_layout(rect=(0, 0, 1, 0.95))
++        fig.legend(handles=h, loc="lower center", bbox_to_anchor=(0.5, 0.95), ncol=6, frameon=False,
++                   handlelength=2.4, columnspacing=1.0)
++        fig._panel_fontsize = 9
++        return fig
++
++
+ @figure("angle")
+ def angle(run, methods=None, n_boot=1000):
+     """Orientation dependence: everything vs theta_true, one row per (pitch, N).
+@@ -1237,7 +1343,7 @@ def _panel_labels(fig):
+         put = a.text2D if hasattr(a, "zaxis") else a.text
+         tag = chr(65 + i) if i < 26 else chr(64 + i // 26) + chr(65 + i % 26)   # ..., Z, AA, AB, ...
+         put(0.0, 1.02, f"({tag})", transform=a.transAxes, ha="left", va="bottom",
+-            fontsize=13, fontweight="bold")
++            fontsize=getattr(fig, "_panel_fontsize", 13), fontweight="bold")
+ 
+ 
+ def make_plots(run, only=None, formats=("png",), panel_labels=True, **overrides):

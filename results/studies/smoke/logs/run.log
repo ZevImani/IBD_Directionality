@@ -1,10 +1,11 @@
-[01:43:07] Started 2026-11-28T01:43:07 on holygpu7c26203.rc.fas.harvard.edu | slurm job 64375235 | python 3.8.12, numpy 1.24.4 | run.py configs/smoke.yaml --jobs 4
-[01:43:07] Loading events (default dataset) ...
-[01:43:07] 8,999,997 events | 4 grid points x K=4 | methods: centroid_cont, centroid_disc, fnd_parab, fnd_sine, image_l2, emd_paired, emd_exact, emd_exact_partial90, emd_exact_kr30, emd_sinkhorn, emd_sinkhorn_reach30, emd_sinkhorn_w2, emd_sliced, emd_sliced_max, emd_sliced_kr30, mmd_energy | jobs=4
-[01:43:54] (1/4) dx=5 N=500 th=0: N=500 R=500 K=4 (47.0s)
-[01:43:55] (2/4) dx=5 N=500 th=30: N=500 R=500 K=4 (47.9s)
-[01:43:55] (3/4) dx=50 N=500 th=0: N=500 R=500 K=4 (48.1s)
-[01:43:55] (4/4) dx=50 N=500 th=30: N=500 R=500 K=4 (48.2s)
-[01:43:56] Finished 2026-11-28T01:43:56, 48.7s -> /n/home11/zimani/emd_paper/results/studies/smoke/logs/trials.csv
+[16:41:53] Started 2026-12-10T16:41:53 on holygpu7c26305.rc.fas.harvard.edu | slurm job 1179133 | python 3.8.12, numpy 1.24.4 | run.py configs/smoke.yaml --jobs 2
+[16:41:54] git 8f79cf91d51c6f703a2481d2335e5c8e0c835ea0 (main, DIRTY: 9 tracked file(s) changed outside results/: README.md, ROADMAP.md, configs/capacity_paired.yaml, dirreco/data.py, dirreco/engine.py, dirreco/methods/cnn.py, dirreco/methods/template.py, dirreco/plots.py ...; diff in logs/git_diff_20261210T164153.patch)
+[16:41:54] Loading events (default dataset) ...
+[16:41:55] 8,999,997 events | 4 grid points x K=4 | methods: centroid_cont, centroid_disc, fnd_parab, fnd_sine, image_l2, emd_paired, emd_exact, emd_exact_partial90, emd_exact_kr30, emd_sinkhorn, emd_sinkhorn_reach30, emd_sinkhorn_w2, emd_sliced, emd_sliced_max, emd_sliced_kr30, mmd_energy | jobs=2
+[16:42:22] (1/4) dx=50 N=500 th=0: N=500 R=500 K=4 (26.8s)
+[16:42:22] (2/4) dx=50 N=500 th=30: N=500 R=500 K=4 (27.2s)
+[16:42:38] (3/4) dx=5 N=500 th=0: N=500 R=500 K=4 (16.8s)
+[16:42:39] (4/4) dx=5 N=500 th=30: N=500 R=500 K=4 (16.6s)
+[16:42:39] Finished 2026-12-10T16:42:39, 44.1s -> /n/home11/zimani/emd_paper/results/studies/smoke/logs/trials.csv
 [plot] /n/home11/zimani/emd_paper/results/studies/smoke/plots/capacity.png
 Run directory: /n/home11/zimani/emd_paper/results/studies/smoke

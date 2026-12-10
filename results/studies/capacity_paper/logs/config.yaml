@@ -1,0 +1,135 @@
+name: capacity_paper
+seed: 24
+data:
+  max_events: 2000000
+  ref_from: 2000000
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 100
+  - 300
+  - 1000
+  - 3000
+  - 10000
+  n_total:
+  - 1000
+  - 3000
+  - 10000
+  - 30000
+  - 100000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_sine:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+  fnd_sine_t20:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+    ref_mult: 20
+  emd_sliced_t20:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+  emd_sliced_disc_t20:
+    type: emd_sliced
+    discrete: true
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    min_pitch: 50
+    ref_mult: 20
+  cnn_cont:
+    type: cnn
+    chunk: true
+    checkpoint:
+    - cnn/checkpoints/p150_cont/best.pt
+    - cnn/checkpoints/p50_e60/best.pt
+    - cnn/checkpoints/p5_cont/best.pt
+  cnn_disc:
+    type: cnn
+    chunk: true
+    checkpoint:
+    - cnn/checkpoints/p150_disc/best.pt
+    - cnn/checkpoints/p50_disc/best.pt
+plots:
+- figure: methods
+  name: capacity_pitch
+  methods:
+  - centroid_disc
+  - fnd_sine_t20
+  - emd_sliced_disc_t20
+  - cnn_disc
+  fallback:
+    emd_sliced_disc_t20: emd_sliced_t20
+    cnn_disc: cnn_cont
+  ref: centroid_disc
+  panels:
+  - sigma
+  - ratio
+  by_pitch: col
+  size:
+  - 7.0
+  - 4.6
+  legend: top
+- figure: exposure_pitch
+  methods:
+  - centroid_disc
+  - fnd_sine_t20
+  - emd_sliced_disc_t20
+  - cnn_disc
+  fallback:
+    emd_sliced_disc_t20: emd_sliced_t20
+    cnn_disc: cnn_cont
+- figure: methods
+  name: fnd_reference
+  methods:
+  - centroid_disc
+  - fnd_sine
+  - fnd_sine_t20
+  ref: centroid_disc
+- figure: methods
+  name: methods
+  methods:
+  - centroid_disc
+  - fnd_sine_t20
+  - emd_sliced_disc_t20
+  - cnn_disc
+  fallback:
+    emd_sliced_disc_t20: emd_sliced_t20
+    cnn_disc: cnn_cont
+  ref: centroid_disc

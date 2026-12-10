@@ -13,7 +13,10 @@ IMPORTANT: train/eval separation. The network was trained on events with index >
 the run stops at start-up otherwise (check_pool). Grid points with N outside the training range
 (n_min..n_max, 30..10000 so far) are skipped, like pitches without a model.
 
-Options: device (cuda | cpu, default cuda if available), plus the common max_N/min_pitch/max_grid.
+Options: device (cuda | cpu, default cuda if available), chunk (default false: N above the
+training range is skipped; true: such a sample is split into the fewest equal chunks inside the
+range, each chunk gets its own prediction, and the unit vectors are averaged, weighted by chunk
+size), plus the common max_N/min_pitch/max_grid.
 The model is built lazily in the worker, so CUDA is never initialised before the engine forks.
 """
 from pathlib import Path
@@ -28,10 +31,10 @@ from ..data import REPO
 class CNN(Method):
     needs_ref = False
 
-    def __init__(self, checkpoint, device=None, **common):
+    def __init__(self, checkpoint, device=None, chunk=False, **common):
         import torch
         super().__init__(**common)
-        self.device = device
+        self.device, self.chunk = device, bool(chunk)
         self._ckpts, self._models = {}, {}
         for path in ([checkpoint] if isinstance(checkpoint, str) else list(checkpoint)):
             path = Path(path) if Path(path).is_absolute() else REPO / path
@@ -47,6 +50,8 @@ class CNN(Method):
         if ck is None or not super().applicable(N, geom):
             return False
         a = ck["args"]
+        if self.chunk and N > a.get("n_max", float("inf")):
+            return True
         return a.get("n_min", 0) <= N <= a.get("n_max", float("inf"))
 
     def check_pool(self, label, n_events, data):
@@ -79,8 +84,17 @@ class CNN(Method):
         model, spec, dev = self._model(float(geom.pitch))
         vtx = torch.as_tensor(meas.vtx[:, :2], dtype=torch.float64, device=dev)
         cap = torch.as_tensor(meas.cap[:, :2], dtype=torch.float64, device=dev)
-        img_id = torch.zeros(len(vtx), dtype=torch.long, device=dev)
-        x, _ = make_images(vtx, cap, img_id, 1, spec)
+        n_max = self._ckpts[float(geom.pitch)]["args"].get("n_max")
+        n = len(vtx)
+        m = int(np.ceil(n / n_max)) if self.chunk and n_max and n > n_max else 1
+        # m equal chunks (sizes differ by at most one event); the draw is already random
+        img_id = torch.as_tensor(np.arange(n) * m // n, dtype=torch.long, device=dev)
+        x, _ = make_images(vtx, cap, img_id, m, spec)
         with torch.no_grad():
-            u = model(x)[0].double().cpu().numpy()
+            u = model(x).double().cpu().numpy()
+        if m == 1:
+            u = u[0]
+        else:
+            w = np.bincount(img_id.cpu().numpy(), minlength=m)
+            u = (w[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True)).sum(axis=0)
         return float(np.degrees(np.arctan2(u[1], u[0])))

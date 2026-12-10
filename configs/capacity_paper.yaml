@@ -1,0 +1,53 @@
+# Paper C Fig. 4 (fig:capacity) and the exposure figure (fig:exposure), successor of capacity_paired:
+# every estimator on the same draws, over the same range on both axes.
+# Changes from capacity_paired (Zev, 2026-12-10: "apples to apples", "all lines extend to the same amount"):
+#  - FND also with a 20N reference (fnd_sine_t20), like EMD; fnd_sine keeps the N-event (split-half) one.
+#  - References come from events [2M, end) (data.ref_from), outside the CNN holdout, so 20N templates fit
+#    at every point (capacity_paired had no EMD at 150 mm, N = 10k). Measured events stay in [0, 2M),
+#    which the CNNs never saw.
+#  - An n_total sweep for the exposure figure: the same incident counts at every pitch
+#    (N = eps * n_total: 77-7.7k at 150 mm, 700-70k at 50 mm, 1k-100k at 5 mm). n_total <= 1e5 keeps
+#    N/pool <= 5% at every pitch (N/pool = n_total/2M), so the finite-pool reduction of sigma is <= 2.5%.
+#  - CNN with chunk: true: above its training range (N > 10k) the sample is split into equal chunks of
+#    <= 10k and the unit vectors are averaged; below it, unchanged.
+#   python run.py configs/capacity_paper.yaml --jobs 2      (GPU node: CNN and EMD templates on cuda)
+#   sbatch slurm/capacity_paper.sh
+# seed 24: unused by any other study.
+name: capacity_paper
+seed: 24
+data: {max_events: 2000000, ref_from: 2000000}   # max_events == --holdout used in cnn/train.py
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [100, 300, 1000, 3000, 10000]
+  n_total: [1000, 3000, 10000, 30000, 100000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:       {type: centroid, discrete: false}
+  centroid_disc:       {type: centroid, discrete: true}
+  fnd_sine:            {type: fnd, scan: [-180, 179, 1], refine: sine}
+  fnd_sine_t20:        {type: fnd, scan: [-180, 179, 1], refine: sine, ref_mult: 20}
+  emd_sliced_t20:      {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
+  cnn_cont:
+    type: cnn
+    chunk: true
+    checkpoint:
+      - cnn/checkpoints/p150_cont/best.pt
+      - cnn/checkpoints/p50_e60/best.pt
+      - cnn/checkpoints/p5_cont/best.pt
+  cnn_disc:
+    type: cnn
+    chunk: true
+    checkpoint:
+      - cnn/checkpoints/p150_disc/best.pt
+      - cnn/checkpoints/p50_disc/best.pt
+plots:
+  # Fig. 4: one column per pitch, cell readout; at 5 mm (no cell-hop EMD/CNN) the continuous ones stand in
+  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top}
+  # exposure figure: one panel per estimator, pitches overlaid, CRLB / sqrt(eps n_inc) per pitch
+  - {figure: exposure_pitch, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}}
+  # FND: N-event vs 20N reference
+  - {figure: methods, name: fnd_reference, methods: [centroid_disc, fnd_sine, fnd_sine_t20], ref: centroid_disc}
+  - {figure: methods, name: methods, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc}

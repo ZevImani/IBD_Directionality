@@ -15,6 +15,7 @@ import os
 import platform
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
@@ -30,6 +31,7 @@ from .methods.template import ScanMethod
 
 # Worker globals (inherited through fork, so the 450 MB pool is shared, not copied).
 _POOL = None
+_REF = None     # separate reference pool (data.ref_from), else None: references come from _POOL
 _CFG = None
 _METHODS = None
 _AUGS = None
@@ -92,7 +94,8 @@ def _pools(ai):
             meas = aug.apply(_POOL, steps, rng)
             ref = meas if _CFG.get("augment", {}).get("apply_to", "both") == "both" else _POOL
         else:
-            meas = ref = _POOL
+            meas = _POOL
+            ref = _REF if _REF is not None else _POOL
         _CACHE[key] = (meas, ref)
     return _CACHE[key]
 
@@ -130,14 +133,16 @@ def _run_task(task):
     m_ok, r_ok, eff, th0 = _usable(ai, geom)
     N = val if var == "N" else int(round(val * eff))
     tag = f"dx={pitch:g} {var}={val} th={th:g} {_AUGS[ai][0] or ''}".strip()
-    if N < cfg["sweep"].get("min_N", 5) or min(len(m_ok), len(r_ok)) < 2 * N:
+    separate = _REF is not None
+    if N < cfg["sweep"].get("min_N", 5) or (len(m_ok) < N or len(r_ok) < N if separate
+                                            else min(len(m_ok), len(r_ok)) < 2 * N):
         return tid, [], f"[skip] {tag}: N={N}, usable={len(m_ok)}"
     base = dict(pitch_mm=pitch, grid_size=geom.grid_size, sweep_var=var, N=N,
                 n_total=(val if var == "n_total" else N / eff), theta_true=th,
                 eff=eff, theta0=th0, **_AUGS[ai][0])
     # Reference size: the largest ref_mult among methods that run here and fit in the pool.
     # Methods with a smaller ref_mult use the first N * ref_mult reference events.
-    avail = min(len(m_ok), len(r_ok))
+    avail = len(r_ok) + N if separate else min(len(m_ok), len(r_ok))
     active, too_big = {}, []
     for label, m in _METHODS.items():
         if not m.applicable(N, geom):
@@ -154,7 +159,10 @@ def _run_task(task):
     rng = np.random.default_rng([cfg["seed"], 1, sid] if same else [cfg["seed"], 2, tid])
     rows = []
     for k in range(cfg["sweep"]["K"]):
-        mi, ri = _draw(rng, m_ok, r_ok, N, R)
+        if separate:
+            mi, ri = rng.choice(m_ok, N, replace=False), rng.choice(r_ok, R, replace=False)
+        else:
+            mi, ri = _draw(rng, m_ok, r_ok, N, R)
         meas = meas_pool.take(mi).rotated(th)
         ref_all = ref_pool.take(ri)
         refs = {}
@@ -193,11 +201,25 @@ def _init_worker():
 
 
 # ----------------------------------------------------------------------------- driver
+def _data_args(cfg):
+    """(load_events kwargs of the measurement pool, ref_from). data.ref_from: k draws every
+    reference (template) from events [k, end) instead of the measurement pool, e.g. above a CNN's
+    holdout, so large templates fit while the measured events stay held out. Needs k >= max_events."""
+    d = dict(cfg.get("data") or {})
+    ref_from = d.pop("ref_from", None)
+    if ref_from is not None:
+        if not d.get("max_events") or int(ref_from) < int(d["max_events"]):
+            raise ValueError("data.ref_from must be >= data.max_events (disjoint pools)")
+        if cfg.get("augment"):
+            raise ValueError("data.ref_from does not support augment")
+    return d, ref_from
+
+
 def preflight(cfg):
     """Cheap checks before anything is written or deleted: every method builds, the data
     files exist, and each method accepts the pool (Method.check_pool). Raises on failure."""
     methods = {label: build(label, spec) for label, spec in cfg["methods"].items()}
-    n = pool_size(**(cfg.get("data") or {}))
+    n = pool_size(**_data_args(cfg)[0])
     for label, m in methods.items():
         m.check_pool(label, n, cfg.get("data"))
     expand_augments(cfg.get("augment"))
@@ -289,7 +311,7 @@ def run(cfg, out_dir, jobs=1, resume=False):
     resume=True keeps the grid points already in trials.csv and runs only the rest. Seeds are
     per task (or per sample stream with same_samples), so the result is identical to an
     uninterrupted run; run.py checks that the config matches the saved one."""
-    global _POOL, _CFG, _METHODS, _AUGS
+    global _POOL, _REF, _CFG, _METHODS, _AUGS
     out_dir = Path(out_dir)
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
     cfg.setdefault("seed", int(time.time()) % 2**31)
@@ -309,8 +331,14 @@ def run(cfg, out_dir, jobs=1, resume=False):
         f" numpy {np.__version__} | {' '.join(sys.argv)}")
     log(git_receipt(out_dir / "logs", f"{started:%Y%m%dT%H%M%S}"))
     log(f"Loading events ({cfg.get('data') or 'default dataset'}) ...")
-    _POOL = load_events(**(cfg.get("data") or {}))
+    data, ref_from = _data_args(cfg)
+    _POOL = load_events(**data)
     _POOL.disp                     # computed once here, so forked workers share it instead of each copying
+    _REF = None
+    if ref_from is not None:
+        _REF = load_events(**{k: v for k, v in data.items() if k != "max_events"}, first_event=ref_from)
+        _REF.disp
+        log(f"Reference pool: events [{int(ref_from):,}, end) = {len(_REF):,} events")
     _CFG = cfg
     _METHODS = {label: build(label, spec) for label, spec in cfg["methods"].items()}
     for label, m in _METHODS.items():
@@ -344,9 +372,15 @@ def run(cfg, out_dir, jobs=1, resume=False):
         # Largest N first, so the slowest grid points don't form a tail with idle workers.
         # (Seeds are fixed per task/sample id, so the order does not change the results.)
         ordered = sorted(tasks, key=lambda t: -t[5])
-        with mp.get_context("fork").Pool(jobs, initializer=_init_worker) as p:
-            for i, res in enumerate(p.imap_unordered(_run_task, ordered, chunksize=1), 1):
-                handle(res, i)
+        # ProcessPoolExecutor, not mp.Pool: if a worker dies (e.g. OOM-killed), Pool silently
+        # replaces it, loses its task and waits forever (job 1123034 idled 42 min until its time
+        # limit); the executor raises BrokenProcessPool instead, so the run stops at once and
+        # --resume picks up the missing grid points.
+        with ProcessPoolExecutor(jobs, mp_context=mp.get_context("fork"),
+                                 initializer=_init_worker) as ex:
+            futs = [ex.submit(_run_task, t) for t in ordered]
+            for i, f in enumerate(as_completed(futs), 1):
+                handle(f.result(), i)
     else:
         _init_worker()
         for i, t in enumerate(tasks, 1):

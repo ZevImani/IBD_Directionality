@@ -79,15 +79,17 @@ def pool_size(vertices=None, captures=None, capture_offset=None, max_events=None
     return min(n, int(max_events)) if max_events else n
 
 
-def load_events(vertices=None, captures=None, capture_offset=None, max_events=None):
-    """Load the paired MC pool. Paths are relative to the repo root unless absolute."""
+def load_events(vertices=None, captures=None, capture_offset=None, max_events=None, first_event=0):
+    """Load the paired MC pool, events [first_event, max_events) (max_events counts from event 0).
+    Paths are relative to the repo root unless absolute."""
     vertices, captures, off = _pool_paths(vertices, captures, capture_offset)
     v = np.load(vertices)
     c = np.load(captures)
     n = min(len(v), len(c) - off)
     if max_events:
         n = min(n, int(max_events))
-    return Events(v[:n], c[off:off + n])
+    a = int(first_event)
+    return Events(v[a:n], c[off + a:off + n])
 
 
 def theta0(events):

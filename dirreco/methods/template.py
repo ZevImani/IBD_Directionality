@@ -228,11 +228,17 @@ class FND(ScanMethod):
       bin_mm:    histogram bin width, decoupled from the detector pitch (default: the pitch).
                  The event sample (veto cut, N) still follows the pitch, so runs stay paired.
       width_mm:  histogram grid width (default: the detector width, 450 mm).
-      normalise: divide both histograms by their in-grid counts before the norm."""
+      normalise: divide both histograms by their in-grid counts before the norm.
+    ref_mult: k > 1 takes the template from k*N events and scales its counts by N/(kN), i.e. the
+      expected counts of an N-event sample (a near-noiseless template, as EMD's ref_mult). With
+      ref_mult 1 the loss is the plain FND bit for bit."""
 
     def __init__(self, bin_mm=None, width_mm=None, normalise=False, **kw):
         super().__init__(**kw)
         self.bin_mm, self.width_mm, self.normalise = bin_mm, width_mm, bool(normalise)
+
+    def supports_ref_mult(self):
+        return True
 
     def loss_options(self):
         if self.bin_mm is None and self.width_mm is None and not self.normalise:
@@ -255,6 +261,8 @@ class FND(ScanMethod):
         H_ref = geom.hist(r[:, 0], r[:, 1]).ravel()
         if self.normalise:
             H_ref = H_ref / max(H_ref.sum(), 1.0)
+        elif len(r) != len(meas.disp):          # ref_mult > 1: expected counts of an N-event sample
+            H_ref = H_ref * (len(meas.disp) / len(r))
         x, y = meas.disp[:, 0], meas.disp[:, 1]
         out = []
         for ph in _chunks(self.phis, max(len(x), G2)):

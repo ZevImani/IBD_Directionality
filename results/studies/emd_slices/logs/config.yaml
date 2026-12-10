@@ -1,0 +1,57 @@
+name: emd_slices
+seed: 18
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 100
+  - 1000
+  - 10000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  emd_s8:
+    type: emd_sliced
+    n_proj: 8
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+  emd_s32:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+  emd_s180:
+    type: emd_sliced
+    n_proj: 180
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+plots: []

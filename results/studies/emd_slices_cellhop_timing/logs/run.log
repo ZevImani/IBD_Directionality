@@ -1,0 +1,11 @@
+[22:50:45] Started 2026-12-09T22:50:45 on holygpu7c26304.rc.fas.harvard.edu | slurm job 827103 | python 3.8.12, numpy 1.24.4 | run.py configs/emd_slices_cellhop.yaml --K 2 --tag timing --no-plot
+[22:50:46] git 2ef36d8b4c45451c38640b8ac0b63f99e766ae24 (main, clean outside results/)
+[22:50:48] 8,999,997 events, 8,999,997 finite, cohort r_perp <= 225 mm keeps 99.9743% | reference 5,398,609, test 1,799,529 | 6 (pitch, E) tasks x 3 directions x K=2 | methods: centroid_disc, emd_s8, emd_s32, emd_s180 | jobs=1
+[22:55:33] (1/6) dx=5 E=10000: H=46 (93x93), eff=0.9974 (285.2s)
+[22:55:45] (2/6) dx=50 E=10000: H=6 (13x13), eff=0.8183 (10.9s)
+[22:55:54] (3/6) dx=150 E=10000: H=3 (7x7), eff=0.4135 (9.4s)
+[23:00:41] (4/6) dx=5 E=1000: H=46 (93x93), eff=0.9974 (287.2s)
+[23:00:45] (5/6) dx=50 E=1000: H=6 (13x13), eff=0.8183 (3.3s)
+[23:00:46] (6/6) dx=150 E=1000: H=3 (7x7), eff=0.4135 (1.6s)
+[23:00:46] Finished 2026-12-09T23:00:46, 598.1s -> /n/home11/zimani/emd_paper/results/studies/emd_slices_cellhop_timing/logs/trials.csv
+Run directory: /n/home11/zimani/emd_paper/results/studies/emd_slices_cellhop_timing

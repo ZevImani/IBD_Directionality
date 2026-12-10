@@ -96,8 +96,10 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
 - [ ] **Abstract and Conclusions: replace "W1 saturates the CRLB"** with the `emd_crlb` result. W1 reaches the bound only with a near-noiseless template, where it equals the centroid. The two-sample W1 sits at η ≈ ½.
 - [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
 - [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° capacity/exposure comparison, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
-- [ ] Landscape figure at paper grade: rerun `landscape` at K ≥ 200, full circle, 1° steps (GPU: geomloss Sinkhorn); add panel labels (A)/(B) to our figures (Frontiers style). (2026-12-09)
-- [ ] Sliced-W1 slice-count check: 8 vs 32 vs 180 projections at one pitch and N, same draws (Zev asked whether it matters, 2026-12-09).
+- [ ] Landscape figure at paper grade: rerun `landscape` at K ≥ 200, full circle, 1° steps (GPU: geomloss Sinkhorn). (2026-12-09)
+- [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
+- [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
+- [ ] The same check on cell-hop readout: `sbatch slurm/emd_slices_cellhop.sh` (~1.3 h on 2 cores).
 - [ ] Optional: √r-weighted centroid at K = 200 (full-pool moments put it 1.7% below the centroid, 2026-12-09).
 - [ ] Paired CNN vs FND on cell-hop readout: evaluate Max's six cell-hop checkpoints on the `cellhop_matched` draws (seed 16), or ask Max to run `fnd_sine` on his.
 

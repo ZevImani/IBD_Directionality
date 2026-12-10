@@ -1,0 +1,24 @@
+[22:50:04] Started 2026-12-09T22:50:04 on holygpu7c26304.rc.fas.harvard.edu | slurm job 827103 | python 3.8.12, numpy 1.24.4 | run.py configs/emd_slices.yaml --K 2 --tag timing --no-plot
+[22:50:05] git 2ef36d8b4c45451c38640b8ac0b63f99e766ae24 (main, clean outside results/)
+[22:50:05] Loading events (default dataset) ...
+[22:50:20] 8,999,997 events | 18 grid points x K=2 | methods: centroid_cont, emd_s8, emd_s32, emd_s180 | jobs=1
+[22:50:26] (1/18) dx=150 N=100 th=0: N=100 R=2000 K=2 (6.7s)
+[22:50:26] (2/18) dx=150 N=100 th=30: N=100 R=2000 K=2 (0.2s)
+[22:50:28] (3/18) dx=150 N=1000 th=0: N=1000 R=20000 K=2 (2.0s)
+[22:50:29] (4/18) dx=150 N=1000 th=30: N=1000 R=20000 K=2 (0.3s)
+[22:50:29] (5/18) dx=150 N=10000 th=0: N=10000 R=200000 K=2 (0.5s)
+[22:50:30] (6/18) dx=150 N=10000 th=30: N=10000 R=200000 K=2 (0.5s)
+[22:50:30] (7/18) dx=50 N=100 th=0: N=100 R=2000 K=2 (0.4s)
+[22:50:30] (8/18) dx=50 N=100 th=30: N=100 R=2000 K=2 (0.2s)
+[22:50:31] (9/18) dx=50 N=1000 th=0: N=1000 R=20000 K=2 (0.3s)
+[22:50:31] (10/18) dx=50 N=1000 th=30: N=1000 R=20000 K=2 (0.3s)
+[22:50:31] (11/18) dx=50 N=10000 th=0: N=10000 R=200000 K=2 (0.5s)
+[22:50:32] (12/18) dx=50 N=10000 th=30: N=10000 R=200000 K=2 (0.5s)
+[22:50:32] (13/18) dx=5 N=100 th=0: N=100 R=2000 K=2 (0.5s)
+[22:50:33] (14/18) dx=5 N=100 th=30: N=100 R=2000 K=2 (0.2s)
+[22:50:33] (15/18) dx=5 N=1000 th=0: N=1000 R=20000 K=2 (0.3s)
+[22:50:33] (16/18) dx=5 N=1000 th=30: N=1000 R=20000 K=2 (0.3s)
+[22:50:34] (17/18) dx=5 N=10000 th=0: N=10000 R=200000 K=2 (0.5s)
+[22:50:34] (18/18) dx=5 N=10000 th=30: N=10000 R=200000 K=2 (0.5s)
+[22:50:34] Finished 2026-12-09T22:50:34, 14.8s -> /n/home11/zimani/emd_paper/results/studies/emd_slices_timing/logs/trials.csv
+Run directory: /n/home11/zimani/emd_paper/results/studies/emd_slices_timing

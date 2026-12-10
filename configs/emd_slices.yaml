@@ -1,0 +1,23 @@
+# Slice-count check for the EMD estimator (sliced W1): does the number of projections matter?
+# Zev (2026-12-09) wants to state in the paper that the slice counts used are sufficient,
+# without a figure. Same draws for every slice count (one sample per trial, all methods), so the
+# per-trial difference between slice counts is paired. 32 is the count in paper_main,
+# paper_angle, phase_space_fine and emd_crlb; 180 is effectively the full-circle limit at 1-deg
+# resolution. Continuous readout, 20N template (the headline EMD), as in paper_main.
+#   python run.py configs/emd_slices.yaml --jobs 1     (GPU: ref_mult 20 runs in torch)
+# The cell-hop counterpart (8 slices in cellhop_matched) is configs/emd_slices_cellhop.yaml.
+# seed 18: unused by any other study.
+name: emd_slices
+seed: 18
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [100, 1000, 10000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont: {type: centroid, discrete: false}
+  emd_s8:        {type: emd_sliced, n_proj: 8,   scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  emd_s32:       {type: emd_sliced, n_proj: 32,  scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+  emd_s180:      {type: emd_sliced, n_proj: 180, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20}
+plots: []

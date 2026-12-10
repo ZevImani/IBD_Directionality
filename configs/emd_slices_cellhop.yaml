@@ -1,0 +1,25 @@
+# Slice-count check for EMD on cell-hop readout: cellhop_matched uses 8 projections. Same
+# design as cellhop_matched (see that file), fewer pitches and angles; every slice count sees the
+# same draws and banks, so differences are paired. Companion of configs/emd_slices.yaml (Zev,
+# 2026-12-09: claim the slice count is sufficient, without a figure).
+#   python run.py configs/emd_slices_cellhop.yaml --jobs 1     (CPU)
+# seed 19: unused by any other study.
+name: emd_slices_cellhop
+kind: cellhop
+seed: 19
+design:
+  cohort_mm: 225
+  split: [0.6, 0.2, 0.2]      # reference / reserve / test
+  banks: 2
+  bank_mult: 20               # bank size = 20 E incident events
+sweep:
+  pitch_mm: [150, 50, 5]
+  E: [1000, 10000]
+  theta_true: [0, 30, 137]
+  K: 50
+methods:
+  centroid_disc: {type: centroid, discrete: true}
+  emd_s8:        {type: emd_sliced, n_proj: 8,   scan: [-180, 179, 1], refine: parabolic}
+  emd_s32:       {type: emd_sliced, n_proj: 32,  scan: [-180, 179, 1], refine: parabolic}
+  emd_s180:      {type: emd_sliced, n_proj: 180, scan: [-180, 179, 1], refine: parabolic}
+plots: []

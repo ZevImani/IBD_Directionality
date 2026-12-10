@@ -20,6 +20,8 @@
 #   evaluation cost comes from a contended K = 2 run and a timeout loses everything (no resume).
 # Memory: MaxRSS 0.96 GiB at 1 worker (827103.2); cellhop_matched used 1.45 GiB at 4 workers
 #   (697917.1). 2 workers ~1.2 GiB x 1.15 -> 2G (rounded up).
+# Measured (job 832404, 2026-12-10): Elapsed 1:04:57, TotalCPU 2:07:43 (1.97 of 2 cores), MaxRSS 1.17 GiB.
+#   The two 5 mm tasks took 3800 s each, close to the 3450 s estimate. A rerun fits -t 01:15:00, --mem=2G.
 #SBATCH -J emd_slices_cellhop
 #SBATCH -p sapphire,shared
 #SBATCH -c 2

@@ -99,7 +99,7 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity 
 - [ ] Landscape figure at paper grade: rerun `landscape` at K ≥ 200, full circle, 1° steps (GPU: geomloss Sinkhorn). (2026-12-09)
 - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
 - [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
-- [ ] The same check on cell-hop readout: `sbatch slurm/emd_slices_cellhop.sh` (~1.3 h on 2 cores).
+- [x] The same check on cell-hop readout (`emd_slices_cellhop`, 2026-12-10, job 832404): 8 and 32 projections match 180 within 0.4%, every 95% interval contains 1 (README EMD notes).
 - [ ] Optional: √r-weighted centroid at K = 200 (full-pool moments put it 1.7% below the centroid, 2026-12-09).
 - [ ] Paired CNN vs FND on cell-hop readout: evaluate Max's six cell-hop checkpoints on the `cellhop_matched` draws (seed 16), or ask Max to run `fnd_sine` on his.
 

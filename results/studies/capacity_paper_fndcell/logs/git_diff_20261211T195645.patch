@@ -1,0 +1,294 @@
+diff --git a/README.md b/README.md
+index 869942a..43414d0 100644
+--- a/README.md
++++ b/README.md
+@@ -118,7 +118,7 @@ Because the per-trial estimates are stored, new figures of merit don't require a
+ | `type` | Options | Notes |
+ |---|---|---|
+ | `centroid` | `discrete` | atan2 of the mean displacement. `discrete: true` snaps vertex and capture to cell centres |
+-| `fnd` | `scan`, `refine`, `bin_mm`, `width_mm`, `normalise` | Frobenius norm of 2D count-histogram differences (Max's "continuous FND"). Events rotated off the grid are dropped. Diagnostic options (issue 6; defaults reproduce the plain FND bit for bit): `bin_mm` = histogram bin, decoupled from the pitch (the sample still follows the pitch); `width_mm` = grid width (450); `normalise` = divide both histograms by their in-grid counts |
++| `fnd` | `scan`, `refine`, `bin_mm`, `width_mm`, `normalise`, `discrete` | Frobenius norm of 2D count-histogram differences (Max's "continuous FND"). Events rotated off the grid are dropped. Diagnostic options (issue 6; defaults reproduce the plain FND bit for bit): `bin_mm` = histogram bin, decoupled from the pitch (the sample still follows the pitch); `width_mm` = grid width (450); `normalise` = divide both histograms by their in-grid counts `discrete: true` (2026-12-11): cell-hop readout, as `emd_sliced` discrete: the histogram of measured cell hops against cloud-in-cell templates on the hop lattice (`HopLattice`), loss N‖m − T(−φ)‖; templates for a 1° full-circle scan are built at the angles mod 90 and quarter-turned (`selftest_emd` check 2). |
+ | `emd_paired` | `scan`, `refine` | The **index-paired proxy** (Max's "W1 proxy"): mean‖R(φ)mᵢ − rᵢ‖ over a fixed, random index pairing of measurement and reference events. A fixed coupling, so an upper bound on the empirical OT cost, not W1. Used by the legacy tables behind `capacity_exposure`, `scaling`, `emd_sparsity` and `smearing` (Max's `EMD_std`/`EMD_para_std` columns, i.e. the old EMD curves of Max's Figs 3–5) and by the studies `capacity_exposure`, `scaling`, `smearing`, `landscape`, `emd_compare` (`capacity_balanced`, `scaling`) and `smoke` |
+ | `emd_exact` | `scan`, `refine`, `unbalanced` (null \| `partial` \| `kr`), `mass` (0.9), `lam` (mm), `max_N` (2000), `discrete` | **New.** Exact 2D W1 (POT network simplex). `kr` = exact unbalanced W1 (Kantorovich–Rubinstein: create/destroy mass at `lam` per unit). `partial` = exact partial OT moving only `mass`. `discrete: true` = cell-hop readout (see EMD notes); accepts `ref_mult` |
+ | `emd_sinkhorn` | `scan`, `refine`, `p` (1\|2), `blur` (mm), `scaling` (0.9), `debias`, `reach` (mm), `device`, `backend` | **New.** Entropic W_p / Sinkhorn divergence (geomloss, GPU). `reach: <mm>` = unbalanced (KL marginals) |
+@@ -257,6 +257,7 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
+ | `smearing_paper` | — (done 2026-12-10, job 892281, results in issue 13; paper-grade successor of `smearing`: σ_smear 0–50 mm applied to measurement *and* reference (`apply_to: both`), centroid ×2, `fnd_sine`, EMD 20N template (continuous and cell-hop ≥ 50 mm), full-circle searches, pitch 150/50/5 mm, N = 10³/10⁴, θ_true 0/30°, K = 200; seed 22; CPU; `sbatch slurm/smearing_paper.sh`) | smearing |
+ | `capacity_paired` | — (done 2026-12-10, job 892284, results in issue 13; Fig. 4 = `capacity_pitch` (one column per pitch, cell readout with continuous EMD/CNN at 5 mm, paired ratio to the cell centroid); all four estimators on the same draws for Paper C's capacity figure: centroid ×2, `fnd_sine`, EMD 20N (continuous; cell-hop ≥ 50 mm), CNN (`cnn_capacity`'s checkpoints), pitch 150/50/5 mm, N = 10²–10⁴, θ_true 0/30°, K = 200; draws from the CNN's held-out first 2M events, so EMD skips 150 mm at N = 10⁴ (needs 21N = 210k usable, pool has ~154k); seed 23; GPU; `sbatch slurm/capacity_paired.sh`) | capacity_disc, capacity_cont, capacity_pitch, methods |
+ | `capacity_paper` | — (new 2026-12-10; successor of `capacity_paired` for Paper C Fig. 4 and the exposure figure: every estimator on the same draws over the same range. Adds `fnd_sine_t20` (FND with a 20N template, like EMD), references from events [2M, end) (`data.ref_from`, so 20N templates fit everywhere, incl. 150 mm N = 10⁴), an `n_total` sweep 10³–10⁵ at every pitch, and the CNN with `chunk: true` above N = 10⁴; pitch 150/50/5 mm, N = 10²–10⁴, θ_true 0/30°, K = 200; seed 24; GPU; K = 2 timing on interactive 1118523; finished 2026-12-10: 58 points in batch 1123034 (timed out after an OOM), the last two (5 mm, n_total = 10⁵) resumed on interactive 1179133; `sbatch slurm/capacity_paper.sh`) | capacity_pitch, exposure_pitch, fnd_reference, methods |
++| `capacity_paper_fndcell` | — (new 2026-12-11; cell-hop FND, `fnd_sine_disc_t20`, on `capacity_paper`'s draws, same seed/sweep, for a like-for-like Fig. 4: FND there bins the exact displacements while the other methods read cell hops at 150/50 mm. `centroid_disc` must be bit-identical to `capacity_paper`'s at 150/50 mm. Not run yet; `sbatch slurm/capacity_paper_fndcell.sh`, which also re-renders Fig. 1 without the index-paired curve (`landscape_paper` `landscape_shapes`) and the smearing PDF) | fnd_cell |
+ | `paper_angle_fnd` | — (done 2026-12-10, job 892286, results in issue 13; does the |sin| fit remove FND's dependence on θ_true mod 1° (Max's full360 alternation, 5.42 vs 8.69° at 5 mm)? θ_true = 0, 0.25, 0.5, 0.75°, `fnd_parab` and `fnd_sine` on shared loss curves plus both centroids, pitch 150/50/5 mm, N = 300/3000/10⁴, K = 500, same samples; seed 24; CPU; `sbatch slurm/paper_angle_fnd.sh`) | angle |
+ | `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`. Done 2026-11-28: N = 300 in job 64386735 (timed out), N = 3000 resumed in job 64537940; result in issue 9) | angle, methods, methods_cont |
+ | `scan_window` | — (new; Max's review 2026-11-29: does `emd_compare`'s low-N edge over the centroid come from its truth-centred ±15° window? `emd_sliced`, `emd_sliced_max` and the three `mmd` kernels, each as `_w15` (emd_compare's `scan: [-15, 15, 1]`) and `_full` (paper_main's full-circle zoom) on the same samples, plus both centroids, and `emd_exact_full` (N ≤ 1k) and `emd_sinkhorn_full` for solver equivalence (issue 11); window fixed while θ_true = 0, 10, 25°; pitch 150/50/5 mm, N = 100/300/1000, K = 200, same samples; GPU (geomloss). The ±15°-clipped centroid comparator is computed post hoc by `@figure scan_window`. Done 2026-12-01: job 65105639 timed out at 20 of 27 grid points, job 65171119 resumed the 7 N = 1k points; result in issues 11 and 12) | scan_window_p150, scan_window_p50, scan_window_p5, scan_window_p50_disc, solver, solver_paper_main |
+diff --git a/ROADMAP.md b/ROADMAP.md
+index aa94a12..b0c43c8 100644
+--- a/ROADMAP.md
++++ b/ROADMAP.md
+@@ -72,7 +72,7 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity
+ - [x] **Review closures** (2026-11-26, `ldm/README.md`). After the |r| cut, σ_gen/σ_real is 0.96–1.05 for every method, pitch and N, all within 1.5σ. The +0.3° centroid bias offset is consistent with pool noise: 1.9 / 1.6 / 0.9σ at 5 / 50 / 150 mm, once each pool's own direction error is included (`closure.py` now prints this, commit `df569e5`).
+ - [x] Ancestral sampler tested (`test_ancestral`, commit `09995c5`). With the exact denoiser: mean 0.000 mm, std −0.26%. The t = 999 error response is 1.01× that of a chain starting at 998, so no guard is needed.
+ - [x] **Ancestral regeneration `e137_ddpm`** (2026-11-26, jobs 63825910 + 63825923; results committed in `e9e86fd`). In the closure, σ_gen/σ_real is 0.93–1.08 and every bias pull is ≤ 2.0 (Σpull² = 47.5 for 36 correlated points). **0 generated events lie beyond the real max |r|, so no cut-closure is needed.** In `evaluate.py` (`ldm/samples/e137_ddpm/eval/report.txt`), classifier AUC = 0.5013 and θ0 gen/real = 1.002–1.009. Cell-hop χ²/ndf is still 1.33–1.49 at 50–150 mm against the real baseline's 0.80–1.25 (see the cell-hop item below), and std_x/std_y pulls are −4.0/−3.2 (0.4% narrow). Written into `ldm/README.md` 2026-11-29, with the marginals figure (`ldm/figures/marginals_e137_ddpm.png`).
+-- [ ] Rewrite the draft's LDM section. It describes θ/pitch conditioning, but the model is an unconditional EventMLP on r. The new text should cover:
++- [x] Rewrite the draft's LDM section (2026-12-11: new §2.7 in zev_draft with the architecture, split, sampler, `evaluate.py` numbers and the closure; the conditioning text was already gone). Was: it describes θ/pitch conditioning, but the model is an unconditional EventMLP on r. The new text should cover:
+   - the architecture: 6 residual blocks of width 512, FiLM time conditioning, about 6M parameters;
+   - the noise schedule (cosine, T = 1000) and the scaling x = r/50 mm;
+   - the y-flip symmetry, and the vertex being uniform and independent of r;
+@@ -95,12 +95,13 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity
+ - [ ] The "Algorithmic Capacity vs. Operational Exposure" section has the same paragraph twice (draft lines 521 and 524).
+ - [ ] **Abstract and Conclusions: replace "W1 saturates the CRLB"** with the `emd_crlb` result. W1 reaches the bound only with a near-noiseless template, where it equals the centroid. The two-sample W1 sits at η ≈ ½.
+ - [x] FND refinement at paper grade (`fnd_refinement`, 2026-12-09, job 683355) and the matched cell-hop comparison rerun in our pipeline (`cellhop_matched`, `kind: cellhop`, 2026-12-09, job 697917); results in README issue 6.
+-- [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the ±15° exposure figure and comparison table (capacity redone 2026-12-10 with `capacity_paired`), the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
++- [ ] Results that still use parabolic FND need a rerun with `refine: sine` or a cut: occupancy scaling, the direction sweep, smearing, the generated-event checks, the dense MTCNN benchmark, and the cell-hop off-grid check (θ_true 20.25°, 137.5°, −178.5°; a `cellhop_matched` variant, minutes on CPU).
+ - [x] Landscape figure at paper grade: `landscape_paper` (K = 200, job 892273) + `landscape_paper_sinkhorn` (K = 20, job 892277, 1 h 22 min on 2 A100s), done 2026-12-10; README issue 13.
+   - [x] Fig. 2 with Sinkhorn overlaid: `landscape_paper/plots/landscape_all.png` (`landscape` figure, `sources:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/landscape_paper_landscape_all.pdf`.
+   - [x] Fig. 4 remake: `capacity_paired/plots/capacity_pitch.png` (`methods` figure, `by_pitch: col`, `fallback:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/capacity_paired_capacity_pitch.pdf`.
+ - [x] Paper-grade reruns done 2026-12-10 (jobs 892281/892284/892286; README issue 13): `smearing_paper`, `capacity_paired`, `paper_angle_fnd`. FND shows no θ_true mod 1° dependence at K = 500; Max's 5 mm alternation is consistent with K = 10 noise.
+-  - [ ] Put the new numbers and figures into the draft via `/paper`. Done 2026-12-10: capacity figure (+ its Results paragraph) and objective-shapes figure. Left: smearing section, direction section, exposure figure (redraw from `capacity_paired` with n_inc = N/ε, plot only), Fig. 4 fonts (drawn 16 in wide, ~3–4 pt at page width).
++  - [ ] Put the new numbers and figures into the draft via `/paper`. Done 2026-12-10: objective-shapes figure; capacity figure, exposure figure and comparison table from `capacity_paper` (FND 20N template, print size), with their Results text. Left: smearing section, direction section. Done 2026-12-11: different-cell selection renamed paper-wide; numerical CRLB described in §2.2.
++  - [ ] **Fig. 4 like for like (Zev, 2026-12-11):** FND bins continuous displacements while the other methods read cell hops at 150 and 50 mm. Add `discrete: true` to `fnd` (hop histogram on `HopLattice`, cloud-in-cell templates, as `emd_sliced_disc`), run it with `ref_mult: 20` on `capacity_paper`'s draws (same seed; check `centroid_disc` bit-identical), 150 and 50 mm, N and n_total sweeps (CPU), then re-plot Fig. 4, the exposure figure and the comparison table. **Code, `configs/capacity_paper_fndcell.yaml` and `slurm/capacity_paper_fndcell.sh` written 2026-12-11 (provisional sizing); next: `sbatch slurm/capacity_paper_fndcell.sh` (runs its own preflight checks, a draw check, and renders Figs. 1, 4, 5, S4); plots take FND via `sources: {fnd_sine_disc_t20: capacity_paper_fndcell}`.** The ratio row stays σ/σ(cell centroid), paired.
+ - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
+ - [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
+ - [x] The same check on cell-hop readout (`emd_slices_cellhop`, 2026-12-10, job 832404): 8 and 32 projections match 180 within 0.4%, every 95% interval contains 1 (README EMD notes).
+diff --git a/configs/capacity_paper.yaml b/configs/capacity_paper.yaml
+index 220651c..c3e350a 100644
+--- a/configs/capacity_paper.yaml
++++ b/configs/capacity_paper.yaml
+@@ -51,3 +51,7 @@ plots:
+   # FND: N-event vs 20N reference
+   - {figure: methods, name: fnd_reference, methods: [centroid_disc, fnd_sine, fnd_sine_t20], ref: centroid_disc}
+   - {figure: methods, name: methods, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc}
++  # 2026-12-11, like for like: FND reads cell hops at 150/50 mm too (fnd_sine_disc_t20 from capacity_paper_fndcell,
++  # same draws); at 5 mm every method but the centroid reads exact displacements, so fnd_sine_t20 stands in there.
++  - {figure: methods, name: capacity_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top}
++  - {figure: exposure_pitch, name: exposure_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}}
+diff --git a/configs/landscape_paper.yaml b/configs/landscape_paper.yaml
+index f440a5b..b99fc13 100644
+--- a/configs/landscape_paper.yaml
++++ b/configs/landscape_paper.yaml
+@@ -24,3 +24,5 @@ plots:
+   - {figure: landscape}
+   # Paper C Fig. 2 (fig:zev_landscape_comparison): all five objectives, Sinkhorn from its own K = 20 run
+   - {figure: landscape, name: landscape_all, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2, emd_paired], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}
++  # 2026-12-11: Paper C Fig. 1 without the index-paired distance (Zev: not in the paper)
++  - {figure: landscape, name: landscape_shapes, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}
+diff --git a/dirreco/methods/template.py b/dirreco/methods/template.py
+index 831a1a9..02288f6 100644
+--- a/dirreco/methods/template.py
++++ b/dirreco/methods/template.py
+@@ -217,6 +217,24 @@ class ScanMethod(Method):
+             return phi
+ 
+ 
++def _hop_templates_quarter(lat, psis):
++    """lat.templates(psis) built from the angles mod 90 only. The hop lattice is square and
++    centred on hop 0, and cloud-in-cell deposits commute with a quarter turn ((x, y) ->
++    (-y, x) maps floor/frac weights onto the turned sites), so the template at psi + 90 q is
++    np.rot90 of the one at psi, q times. A 1-degree full-circle scan then deposits 90 angles,
++    not 360. Equal to the direct templates up to rounding (cos 90 deg is 6e-17, not 0)."""
++    psis = np.asarray(psis, dtype=float)
++    q = np.floor_divide(psis, 90.0)
++    base = np.round(psis - 90.0 * q, 9)
++    ub, inv = np.unique(base, return_inverse=True)
++    S = lat.S
++    Tb = lat.templates(ub).reshape(len(ub), S, S)
++    out = np.empty((len(psis), S * S))
++    for i, (j, k) in enumerate(zip(inv, q.astype(np.int64) % 4)):
++        out[i] = np.rot90(Tb[j], k).ravel()
++    return out
++
++
+ @register("fnd")
+ class FND(ScanMethod):
+     """Frobenius norm of the difference of 2D count histograms on the detector grid
+@@ -231,16 +249,28 @@ class FND(ScanMethod):
+       normalise: divide both histograms by their in-grid counts before the norm.
+     ref_mult: k > 1 takes the template from k*N events and scales its counts by N/(kN), i.e. the
+       expected counts of an N-event sample (a near-noiseless template, as EMD's ref_mult). With
+-      ref_mult 1 the loss is the plain FND bit for bit."""
+-
+-    def __init__(self, bin_mm=None, width_mm=None, normalise=False, **kw):
++      ref_mult 1 the loss is the plain FND bit for bit.
++    discrete: true -- cell-hop readout, as centroid_disc and emd_sliced discrete: the measurement
++      is the histogram of its cell hops (never rotated), and the template for each phi is the
++      reference's true displacements rotated by -phi and deposited cloud-in-cell on the hop
++      lattice (methods.emd.HopLattice: the expected hop distribution for a uniform vertex phase).
++      Loss = N * ||m - T(-phi)||_2 with m, T normalised, i.e. the count-scale FND against an
++      expected template (any ref_mult). The lattice holds every hop, so nothing leaves the grid;
++      bin_mm / width_mm / normalise do not apply."""
++
++    def __init__(self, bin_mm=None, width_mm=None, normalise=False, discrete=False, **kw):
+         super().__init__(**kw)
+         self.bin_mm, self.width_mm, self.normalise = bin_mm, width_mm, bool(normalise)
++        self.discrete = bool(discrete)
++        if self.discrete and (bin_mm is not None or width_mm is not None or self.normalise):
++            raise ValueError("fnd: discrete: true takes no bin_mm / width_mm / normalise")
+ 
+     def supports_ref_mult(self):
+         return True
+ 
+     def loss_options(self):
++        if self.discrete:
++            return ("discrete",)
+         if self.bin_mm is None and self.width_mm is None and not self.normalise:
+             return ()
+         return (self.bin_mm, self.width_mm, self.normalise)
+@@ -255,6 +285,11 @@ class FND(ScanMethod):
+         return g
+ 
+     def loss(self, meas, ref, geom):
++        if self.discrete:
++            from .emd import HopLattice          # emd imports this module; import late
++            lat = HopLattice(meas, ref, geom)
++            T = _hop_templates_quarter(lat, -self.phis)                     # (phi, S^2), unit sum
++            return len(meas.disp) * np.sqrt(((T - lat.meas[None, :]) ** 2).sum(axis=1))
+         geom = self._grid(geom)
+         G2 = geom.grid_size ** 2
+         r = ref.disp
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index 950de8b..47f8114 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -56,7 +56,9 @@ def plabel(p):
+ METHOD_LABELS = {
+     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
+     "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
+-    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
++    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)",
++    "fnd_sine_disc_t20": r"FND ($|\sin|$ fit, cell, 20$N$ template)",
++    "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
+     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
+     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
+@@ -96,6 +98,29 @@ def _summary_with(run, s, sources):
+     return s
+ 
+ 
++def _with_sources(run, sources):
++    """A copy of run whose method m comes from study sources[m]: its trials, summary rows and
++    config entry (so style and readout follow it). For methods rerun on the same draws (same seed
++    and sweep), so paired ratios stay paired: trial k is the same events in both studies."""
++    if not sources:
++        return run
++    import copy
++    import pandas as pd
++    from . import results
++    out = copy.copy(run)
++    cfg, meths = dict(run.config or {}), dict((run.config or {}).get("methods", {}))
++    tr, su = run.trials, run.summary
++    for m, study in sources.items():
++        o = results.load_run(study)
++        meths[m] = o.config["methods"][m]
++        if tr is not None and o.trials is not None:
++            tr = pd.concat([tr[tr.method != m], o.trials[o.trials.method == m]], ignore_index=True)
++        su = pd.concat([su[su.method != m], o.summary[o.summary.method == m]], ignore_index=True)
++    cfg["methods"] = meths
++    out.config, out.trials, out.summary = cfg, tr, su
++    return out
++
++
+ def _methods(s, methods, exclude=()):
+     if methods:
+         return [m for m in methods if m in set(s["method"])]
+@@ -271,7 +296,7 @@ def _paired_sigmas(t, methods, ref, n_boot, rng):
+ @figure("methods")
+ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000,
+                     fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row", size=None,
+-                    legend="panel"):
++                    legend="panel", sources=None):
+     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
+     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
+     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
+@@ -283,7 +308,9 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
+     "theta", "ratio" to draw. by_pitch: "row" (one row per pitch) or "col" (one column per pitch,
+     one row per panel: the compact paper layout). size: [width, height] in inches, drawn at print
+     size with 8 pt text (the Frontiers text width is 7.0 in); legend: "panel" (one per pitch) or
+-    "top" (one shared legend above the panels)."""
++    "top" (one shared legend above the panels). sources: {method: study} takes that method from a
++    rerun on the same draws (_with_sources)."""
++    run = _with_sources(run, sources)
+     with plt.rc_context(_PRINT_RC if size else {}):
+         return _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch,
+                                 size, legend)
+@@ -409,7 +436,8 @@ def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, b
+ 
+ 
+ @figure("exposure_pitch")
+-def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2):
++def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2,
++                   sources=None):
+     """sigma_theta vs incident events n_inc = N/eps (x='n_total'; x='N' gives usable events), one
+     panel per method, pitches overlaid in their colours. Each pitch also gets its Cramer-Rao bound
+     Theta_CRLB / sqrt(eps n_inc) for the readout that method uses there (_crlb_bound: cell-hop
+@@ -417,7 +445,8 @@ def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, s
+     to its own limit. sigma is pooled over theta_true (residuals centred per angle) with a 95%
+     bootstrap over trials (_paired_sigmas). fallback: {method: substitute} where a method has no
+     trials at a pitch (e.g. cell-hop EMD/CNN at 5 mm -> their continuous versions, drawn dashed).
+-    Drawn at print size (size in inches, 8 pt text)."""
++    Drawn at print size (size in inches, 8 pt text). sources: as in `methods`."""
++    run = _with_sources(run, sources)
+     with plt.rc_context(_PRINT_RC):
+         t = run.trials
+         if t is None:
+diff --git a/dirreco/selftest_emd.py b/dirreco/selftest_emd.py
+index 291b5fb..339a353 100644
+--- a/dirreco/selftest_emd.py
++++ b/dirreco/selftest_emd.py
+@@ -9,7 +9,9 @@
+    brute-force 1D W1 (scipy) averaged over the same directions; with ref_mult 20 and zoom, the
+    reference sort cached across the scan stages (_sorted_ref) gives the identical estimate.
+ 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
+-3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom.
++   The cell-hop FND's quarter-turn templates (built from angles mod 90) equal the direct ones.
++3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom;
++   includes the cell-hop FND (fnd discrete: true, |sin| fit).
+ 4. Seconds per estimate for each emd_crlb method at the grid's largest N.
+ """
+ import time
+@@ -19,6 +21,7 @@ import numpy as np
+ from .data import Geometry, load_events
+ from .methods import build
+ from .methods.emd import EMDSliced, HopLattice, _directions
++from .methods.template import _hop_templates_quarter
+ 
+ 
+ def _ok(cond, msg):
+@@ -118,10 +121,15 @@ def check_cic(ev, rng):
+             noise = 0.5 * np.sqrt(T * (1 - T) / (M * len(r))).sum() * np.sqrt(2 / np.pi) * 2
+             ok &= _ok(tv < 2 * noise + 1e-4, f"pitch {pitch:g} mm, psi {psi:g} deg: total variation "
+                       f"{tv:.2e} (MC noise ~{noise:.1e}), sum T = {T.sum():.6f}")
++        psis = np.array([-180.0, -179.0, -90.0, -37.0, 0.0, 23.0, 89.0, 90.0, 135.0, 179.0, 180.0])
++        dq = np.abs(_hop_templates_quarter(lat, psis) - lat.templates(psis)).max()
++        ok &= _ok(dq < 1e-12, f"pitch {pitch:g} mm: quarter-turn templates (cell-hop FND) == direct, "
++                  f"max |difference| {dq:.1e}")
+     return ok
+ 
+ 
+-def check_recovery(ev, rng, th=10.0, K=6, N=2000):
++def check_recovery(ev, rng, th=10.0, K=6, N=2000, only=None):
++    """only: method labels to keep (e.g. the batch preflight of slurm/capacity_paper_fndcell.sh)."""
+     print(f"3. injection recovery, theta_true = {th:g} deg, N = {N}, K = {K}")
+     specs = {
+         "emd_sliced":          {"type": "emd_sliced", "scan": [-180, 175, 5], "zoom": [5, 1]},
+@@ -129,9 +137,10 @@ def check_recovery(ev, rng, th=10.0, K=6, N=2000):
+         "emd_sliced_disc":     {"type": "emd_sliced", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1]},
+         "emd_sliced_disc_t5":  {"type": "emd_sliced", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1], "ref_mult": 5},
+         "emd_exact_disc":      {"type": "emd_exact", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1]},
++        "fnd_sine_disc_t5":    {"type": "fnd", "discrete": True, "scan": [-180, 179, 1], "refine": "sine", "ref_mult": 5},
+         "centroid_disc":       {"type": "centroid", "discrete": True},
+     }
+-    ms = {k: build(k, v) for k, v in specs.items()}
++    ms = {k: build(k, v) for k, v in specs.items() if only is None or k in only}
+     ok = True
+     for pitch in (150.0, 50.0):
+         geom = Geometry(pitch)
+diff --git a/slurm/README.md b/slurm/README.md
+index e7e5937..fdbbeec 100644
+--- a/slurm/README.md
++++ b/slurm/README.md
+@@ -28,6 +28,7 @@ The 2026-11-16 model:
+ | `smearing_paper.sh` | smearing_paper (72 tasks, K = 200; timed 2026-12-10, interactive 879366) | 12.4 CPU-h (4.7 s per trial at N = 10k, 0.45 s at 1k, x 1.2) | ~22 min modelled; memory 1.35 GB per worker + 1.04 base, modelled; done 2026-12-10 (job 892281): **22.2 min, 36.9 GiB measured**, 91% CPU | sapphire,shared, 36 cores, 43 GB (was 57), 26 min (was 40) |
+ | `capacity_paired.sh` | capacity_paired (30 tasks, K = 200; timed 2026-12-10, interactive 879366) | ~0.6 GPU-h on one worker (9 s per K = 1 grid, x 200 x 1.2) | ~21 min modelled on 2 workers; 3.38 GB at 1 worker; done 2026-12-10 (job 892284): **11.5 min, 3.73 GiB measured** (2 workers on one GPU) | iaifi_gpu, 1 A100, 2 cores, 5 GB (was 6), 14 min (was 35) |
+ | `capacity_paper.sh` | capacity_paper (60 tasks, K = 200; timed 2026-12-10, interactive 1118523) | K = 2: 68.4 s of tasks on 2 workers, n_total = 1e5 tasks 8–17.5 s each; 4.12 GB | ~2.2 h modelled (68.4 s × 100 × 1.15). **Run 1 (job 1123034): TIMEOUT, 58/60 points.** The two 5 mm n_total = 1e5 workers were OOM-killed at 5 GB (4.12 GB was one process's peak; the step's sacct MaxRSS was 5.10 GB); `mp.Pool` then idled 42 min to the limit (68% CPU overall). dx = 50 n_total = 1e5 took ~1970 s per task at K = 200. **Run 2 (resume, interactive gpu_test 1179133, 10 GB):** the two points took 1512–1526 s in parallel, wall 26 min, sacct MaxRSS 4.89 GB. | resume: iaifi_gpu, 1 A100, 2 cores, 8 GB, 45 min (a fresh run: 2 h 30 min, 8 GB) |
++| `capacity_paper_fndcell.sh` | capacity_paper_fndcell (60 tasks, K = 200; cell-hop FND on capacity_paper's draws) | **Not timed (2026-12-11).** Modelled ~1–2 CPU-h from capacity_paper: 90 template angles per trial vs `emd_sliced_disc_t20`'s ~83 on the same HopLattice code; longest task (50 mm, n_total = 1e5, R = 1.4M) under ~33 min | ~35 min modelled; memory guessed (no torch) | **provisional:** sapphire,shared, 4 cores, 12 GB, 1 h 30 min; the job runs its own preflight checks and a draw check, then renders Figs. 1, 4, 5 and S4; resize from its seff |
+ | `paper_angle_fnd.sh` | paper_angle_fnd (36 tasks, K = 500; timed 2026-12-10, interactive 879366) | 0.55 CPU-h (6.6 s per K = 2 grid, x 250 x 1.2) | ~10 min modelled; 1.09 GB at 1 worker; done 2026-12-10 (job 892286): **9.2 min, 1.63 GiB measured** | sapphire,shared, 4 cores, 2 GB, 11 min (was 15) |
+ 
+ **Measured on the first full runs (2026-11-16 to 11-30, `seff`/`sacct`):**

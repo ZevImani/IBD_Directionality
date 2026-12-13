@@ -1,0 +1,29 @@
+# Cell-hop FND for Paper C Fig. 4 (fig:capacity), the exposure figure and the comparison table, on the
+# draws of capacity_paper (Zev, 2026-12-11: "make Figure 4 a like for like comparison").
+# capacity_paper's FND bins the exact displacements at the pitch, while the centroid, EMD and CNN read
+# cell hops at 150 and 50 mm. fnd discrete: true reads cell hops too (hop histogram vs cloud-in-cell
+# templates on the hop lattice, as emd_sliced_disc_t20).
+# Same draws as capacity_paper: same seed, data block and sweep (the sample stream id follows the
+# pitch / N / n_total order, so the pitch list keeps 5 mm), and the largest ref_mult among active
+# reference methods is 20 as there, so each trial draws the same measurement and reference events.
+# Check: centroid_disc must be bit-identical to capacity_paper's at 150 and 50 mm. At 5 mm FND is
+# skipped (min_pitch: 50; the other methods read continuous displacements there), so 5 mm draws differ
+# and only the centroids run there.
+#   python run.py configs/capacity_paper_fndcell.yaml --jobs N      (CPU only)
+#   sbatch slurm/capacity_paper_fndcell.sh
+# Plots: Fig. 4 / exposure figure from capacity_paper with sources: {fnd_sine_disc_t20: capacity_paper_fndcell}.
+name: capacity_paper_fndcell
+seed: 24
+data: {max_events: 2000000, ref_from: 2000000}
+sweep:
+  pitch_mm: [150, 50, 5]
+  N: [100, 300, 1000, 3000, 10000]
+  n_total: [1000, 3000, 10000, 30000, 100000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_disc:       {type: centroid, discrete: true}
+  fnd_sine_disc_t20:   {type: fnd, discrete: true, scan: [-180, 179, 1], refine: sine, ref_mult: 20, min_pitch: 50}
+plots:
+  - {figure: methods, name: fnd_cell, methods: [centroid_disc, fnd_sine_disc_t20], ref: centroid_disc}

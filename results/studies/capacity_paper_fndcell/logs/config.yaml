@@ -1,0 +1,48 @@
+name: capacity_paper_fndcell
+seed: 24
+data:
+  max_events: 2000000
+  ref_from: 2000000
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  N:
+  - 100
+  - 300
+  - 1000
+  - 3000
+  - 10000
+  n_total:
+  - 1000
+  - 3000
+  - 10000
+  - 30000
+  - 100000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 200
+methods:
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_sine_disc_t20:
+    type: fnd
+    discrete: true
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+    ref_mult: 20
+    min_pitch: 50
+plots:
+- figure: methods
+  name: fnd_cell
+  methods:
+  - centroid_disc
+  - fnd_sine_disc_t20
+  ref: centroid_disc

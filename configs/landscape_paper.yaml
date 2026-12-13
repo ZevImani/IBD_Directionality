@@ -24,3 +24,5 @@ plots:
   - {figure: landscape}
   # Paper C Fig. 2 (fig:zev_landscape_comparison): all five objectives, Sinkhorn from its own K = 20 run
   - {figure: landscape, name: landscape_all, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2, emd_paired], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}
+  # 2026-12-11: Paper C Fig. 1 without the index-paired distance (Zev: not in the paper)
+  - {figure: landscape, name: landscape_shapes, methods: [fnd, emd_sliced, emd_sinkhorn, image_l2], sources: {emd_sinkhorn: landscape_paper_sinkhorn}, ties: false}

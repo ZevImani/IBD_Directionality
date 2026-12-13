@@ -45,9 +45,13 @@ methods:
       - cnn/checkpoints/p50_disc/best.pt
 plots:
   # Fig. 4: one column per pitch, cell readout; at 5 mm (no cell-hop EMD/CNN) the continuous ones stand in
-  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top}
+  - {figure: methods, name: capacity_pitch, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top, ratio_range: [0.9, 1.6]}
   # exposure figure: one panel per estimator, pitches overlaid, CRLB / sqrt(eps n_inc) per pitch
   - {figure: exposure_pitch, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}}
   # FND: N-event vs 20N reference
   - {figure: methods, name: fnd_reference, methods: [centroid_disc, fnd_sine, fnd_sine_t20], ref: centroid_disc}
   - {figure: methods, name: methods, methods: [centroid_disc, fnd_sine_t20, emd_sliced_disc_t20, cnn_disc], fallback: {emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, ref: centroid_disc}
+  # 2026-12-11, like for like: FND reads cell hops at 150/50 mm too (fnd_sine_disc_t20 from capacity_paper_fndcell,
+  # same draws); at 5 mm every method but the centroid reads exact displacements, so fnd_sine_t20 stands in there.
+  - {figure: methods, name: capacity_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top, ratio_range: [0.9, 1.6]}
+  - {figure: exposure_pitch, name: exposure_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}}

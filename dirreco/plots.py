@@ -56,7 +56,9 @@ def plabel(p):
 METHOD_LABELS = {
     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
     "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
-    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)", "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+    "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)",
+    "fnd_sine_disc_t20": r"FND ($|\sin|$ fit, cell, 20$N$ template)",
+    "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
     "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
@@ -94,6 +96,29 @@ def _summary_with(run, s, sources):
         o = results.load_run(study).summary
         s = pd.concat([s[s.method != m], o[o.method == m]], ignore_index=True)
     return s
+
+
+def _with_sources(run, sources):
+    """A copy of run whose method m comes from study sources[m]: its trials, summary rows and
+    config entry (so style and readout follow it). For methods rerun on the same draws (same seed
+    and sweep), so paired ratios stay paired: trial k is the same events in both studies."""
+    if not sources:
+        return run
+    import copy
+    import pandas as pd
+    from . import results
+    out = copy.copy(run)
+    cfg, meths = dict(run.config or {}), dict((run.config or {}).get("methods", {}))
+    tr, su = run.trials, run.summary
+    for m, study in sources.items():
+        o = results.load_run(study)
+        meths[m] = o.config["methods"][m]
+        if tr is not None and o.trials is not None:
+            tr = pd.concat([tr[tr.method != m], o.trials[o.trials.method == m]], ignore_index=True)
+        su = pd.concat([su[su.method != m], o.summary[o.summary.method == m]], ignore_index=True)
+    cfg["methods"] = meths
+    out.config, out.trials, out.summary = cfg, tr, su
+    return out
 
 
 def _methods(s, methods, exclude=()):
@@ -271,7 +296,7 @@ def _paired_sigmas(t, methods, ref, n_boot, rng):
 @figure("methods")
 def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1.15), n_boot=1000,
                     fallback=None, panels=("sigma", "theta", "ratio"), by_pitch="row", size=None,
-                    legend="panel"):
+                    legend="panel", sources=None):
     """All methods on one set of axes, one row per pitch: sigma_theta vs N (log-log), Theta =
     sigma*sqrt(N) vs N (flat = ideal 1/sqrt(N) scaling, lower = fewer events needed), and
     sigma / sigma_ref with paired-bootstrap 95% intervals. Trials are pooled over theta_true.
@@ -283,7 +308,9 @@ def methods_compare(run, methods=None, ref="centroid_disc", ratio_range=(0.85, 1
     "theta", "ratio" to draw. by_pitch: "row" (one row per pitch) or "col" (one column per pitch,
     one row per panel: the compact paper layout). size: [width, height] in inches, drawn at print
     size with 8 pt text (the Frontiers text width is 7.0 in); legend: "panel" (one per pitch) or
-    "top" (one shared legend above the panels)."""
+    "top" (one shared legend above the panels). sources: {method: study} takes that method from a
+    rerun on the same draws (_with_sources)."""
+    run = _with_sources(run, sources)
     with plt.rc_context(_PRINT_RC if size else {}):
         return _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, by_pitch,
                                 size, legend)
@@ -359,6 +386,14 @@ def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, b
                 if m != ref and "ratio" in d:
                     row[2].errorbar(d["N"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
                                     capsize=3 * sc, **kw)
+                    for N, r in zip(d["N"], d["ratio"]):  # single points past the range: arrow + value at the edge
+                        if not lo <= r <= hi:
+                            up = r > hi
+                            row[2].annotate(f"{r:.2f}", xy=(N, hi if up else lo), xycoords="data",
+                                            xytext=(0, -9 if up else 9), textcoords="offset points",
+                                            ha="center", va="top" if up else "bottom", color=c,
+                                            fontsize=6.5 if size else 8,
+                                            arrowprops=dict(arrowstyle="->", color=c, lw=0.8 * sc))
             else:
                 off_scale.append((m, (d["sigma"] * sq).min(), (d["sigma"] * sq).max(),
                                   d["ratio"].min(), d["ratio"].max()))
@@ -409,7 +444,8 @@ def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, b
 
 
 @figure("exposure_pitch")
-def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2):
+def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, size=(7.0, 5.0), ncol=2,
+                   sources=None):
     """sigma_theta vs incident events n_inc = N/eps (x='n_total'; x='N' gives usable events), one
     panel per method, pitches overlaid in their colours. Each pitch also gets its Cramer-Rao bound
     Theta_CRLB / sqrt(eps n_inc) for the readout that method uses there (_crlb_bound: cell-hop
@@ -417,7 +453,8 @@ def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, s
     to its own limit. sigma is pooled over theta_true (residuals centred per angle) with a 95%
     bootstrap over trials (_paired_sigmas). fallback: {method: substitute} where a method has no
     trials at a pitch (e.g. cell-hop EMD/CNN at 5 mm -> their continuous versions, drawn dashed).
-    Drawn at print size (size in inches, 8 pt text)."""
+    Drawn at print size (size in inches, 8 pt text). sources: as in `methods`."""
+    run = _with_sources(run, sources)
     with plt.rc_context(_PRINT_RC):
         t = run.trials
         if t is None:

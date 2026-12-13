@@ -9,7 +9,9 @@
    brute-force 1D W1 (scipy) averaged over the same directions; with ref_mult 20 and zoom, the
    reference sort cached across the scan stages (_sorted_ref) gives the identical estimate.
 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
-3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom.
+   The cell-hop FND's quarter-turn templates (built from angles mod 90) equal the direct ones.
+3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom;
+   includes the cell-hop FND (fnd discrete: true, |sin| fit).
 4. Seconds per estimate for each emd_crlb method at the grid's largest N.
 """
 import time
@@ -19,6 +21,7 @@ import numpy as np
 from .data import Geometry, load_events
 from .methods import build
 from .methods.emd import EMDSliced, HopLattice, _directions
+from .methods.template import _hop_templates_quarter
 
 
 def _ok(cond, msg):
@@ -118,10 +121,15 @@ def check_cic(ev, rng):
             noise = 0.5 * np.sqrt(T * (1 - T) / (M * len(r))).sum() * np.sqrt(2 / np.pi) * 2
             ok &= _ok(tv < 2 * noise + 1e-4, f"pitch {pitch:g} mm, psi {psi:g} deg: total variation "
                       f"{tv:.2e} (MC noise ~{noise:.1e}), sum T = {T.sum():.6f}")
+        psis = np.array([-180.0, -179.0, -90.0, -37.0, 0.0, 23.0, 89.0, 90.0, 135.0, 179.0, 180.0])
+        dq = np.abs(_hop_templates_quarter(lat, psis) - lat.templates(psis)).max()
+        ok &= _ok(dq < 1e-12, f"pitch {pitch:g} mm: quarter-turn templates (cell-hop FND) == direct, "
+                  f"max |difference| {dq:.1e}")
     return ok
 
 
-def check_recovery(ev, rng, th=10.0, K=6, N=2000):
+def check_recovery(ev, rng, th=10.0, K=6, N=2000, only=None):
+    """only: method labels to keep (e.g. the batch preflight of slurm/capacity_paper_fndcell.sh)."""
     print(f"3. injection recovery, theta_true = {th:g} deg, N = {N}, K = {K}")
     specs = {
         "emd_sliced":          {"type": "emd_sliced", "scan": [-180, 175, 5], "zoom": [5, 1]},
@@ -129,9 +137,10 @@ def check_recovery(ev, rng, th=10.0, K=6, N=2000):
         "emd_sliced_disc":     {"type": "emd_sliced", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1]},
         "emd_sliced_disc_t5":  {"type": "emd_sliced", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1], "ref_mult": 5},
         "emd_exact_disc":      {"type": "emd_exact", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1]},
+        "fnd_sine_disc_t5":    {"type": "fnd", "discrete": True, "scan": [-180, 179, 1], "refine": "sine", "ref_mult": 5},
         "centroid_disc":       {"type": "centroid", "discrete": True},
     }
-    ms = {k: build(k, v) for k, v in specs.items()}
+    ms = {k: build(k, v) for k, v in specs.items() if only is None or k in only}
     ok = True
     for pitch in (150.0, 50.0):
         geom = Geometry(pitch)

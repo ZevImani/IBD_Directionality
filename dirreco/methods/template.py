@@ -217,6 +217,24 @@ class ScanMethod(Method):
             return phi
 
 
+def _hop_templates_quarter(lat, psis):
+    """lat.templates(psis) built from the angles mod 90 only. The hop lattice is square and
+    centred on hop 0, and cloud-in-cell deposits commute with a quarter turn ((x, y) ->
+    (-y, x) maps floor/frac weights onto the turned sites), so the template at psi + 90 q is
+    np.rot90 of the one at psi, q times. A 1-degree full-circle scan then deposits 90 angles,
+    not 360. Equal to the direct templates up to rounding (cos 90 deg is 6e-17, not 0)."""
+    psis = np.asarray(psis, dtype=float)
+    q = np.floor_divide(psis, 90.0)
+    base = np.round(psis - 90.0 * q, 9)
+    ub, inv = np.unique(base, return_inverse=True)
+    S = lat.S
+    Tb = lat.templates(ub).reshape(len(ub), S, S)
+    out = np.empty((len(psis), S * S))
+    for i, (j, k) in enumerate(zip(inv, q.astype(np.int64) % 4)):
+        out[i] = np.rot90(Tb[j], k).ravel()
+    return out
+
+
 @register("fnd")
 class FND(ScanMethod):
     """Frobenius norm of the difference of 2D count histograms on the detector grid
@@ -231,16 +249,28 @@ class FND(ScanMethod):
       normalise: divide both histograms by their in-grid counts before the norm.
     ref_mult: k > 1 takes the template from k*N events and scales its counts by N/(kN), i.e. the
       expected counts of an N-event sample (a near-noiseless template, as EMD's ref_mult). With
-      ref_mult 1 the loss is the plain FND bit for bit."""
+      ref_mult 1 the loss is the plain FND bit for bit.
+    discrete: true -- cell-hop readout, as centroid_disc and emd_sliced discrete: the measurement
+      is the histogram of its cell hops (never rotated), and the template for each phi is the
+      reference's true displacements rotated by -phi and deposited cloud-in-cell on the hop
+      lattice (methods.emd.HopLattice: the expected hop distribution for a uniform vertex phase).
+      Loss = N * ||m - T(-phi)||_2 with m, T normalised, i.e. the count-scale FND against an
+      expected template (any ref_mult). The lattice holds every hop, so nothing leaves the grid;
+      bin_mm / width_mm / normalise do not apply."""
 
-    def __init__(self, bin_mm=None, width_mm=None, normalise=False, **kw):
+    def __init__(self, bin_mm=None, width_mm=None, normalise=False, discrete=False, **kw):
         super().__init__(**kw)
         self.bin_mm, self.width_mm, self.normalise = bin_mm, width_mm, bool(normalise)
+        self.discrete = bool(discrete)
+        if self.discrete and (bin_mm is not None or width_mm is not None or self.normalise):
+            raise ValueError("fnd: discrete: true takes no bin_mm / width_mm / normalise")
 
     def supports_ref_mult(self):
         return True
 
     def loss_options(self):
+        if self.discrete:
+            return ("discrete",)
         if self.bin_mm is None and self.width_mm is None and not self.normalise:
             return ()
         return (self.bin_mm, self.width_mm, self.normalise)
@@ -255,6 +285,11 @@ class FND(ScanMethod):
         return g
 
     def loss(self, meas, ref, geom):
+        if self.discrete:
+            from .emd import HopLattice          # emd imports this module; import late
+            lat = HopLattice(meas, ref, geom)
+            T = _hop_templates_quarter(lat, -self.phis)                     # (phi, S^2), unit sum
+            return len(meas.disp) * np.sqrt(((T - lat.meas[None, :]) ** 2).sum(axis=1))
         geom = self._grid(geom)
         G2 = geom.grid_size ** 2
         r = ref.disp

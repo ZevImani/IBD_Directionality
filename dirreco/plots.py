@@ -58,6 +58,7 @@ METHOD_LABELS = {
     "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
     "fnd_sine_t20": r"FND ($|\sin|$ fit, 20$N$ template)",
     "fnd_sine_disc_t20": r"FND ($|\sin|$ fit, cell, 20$N$ template)",
+    "fnd_parab_disc_t20": r"FND (parabola, cell, 20$N$ template)",
     "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
     "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
     "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
@@ -366,6 +367,7 @@ def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, b
         if not bounds and theta0 is not None and np.isfinite(theta0):
             bounds[r"$\Theta_{0,\rm cut}$"] = theta0
         off_scale, theta_span = [], []
+        twin = {}   # methods sharing family and readout (e.g. FND parabola vs |sin| fit) get ":" and "v"
         for m in ms:
             d = stats[stats.method == m].sort_values("N")
             if d.empty:
@@ -373,7 +375,9 @@ def _methods_compare(run, methods, ref, ratio_range, n_boot, fallback, panels, b
             fam, readout = styles[m]
             c = FAMILY_COLORS.get(fam, "#52514e")
             st = READOUT_STYLE[readout]
-            kw = dict(color=c, ls=st["ls"], marker=FAMILY_MARKERS.get(fam, "o"), ms=6 * sc, lw=2 * sc,
+            dup = twin.setdefault((fam, readout), m) != m
+            kw = dict(color=c, ls=":" if dup else st["ls"], marker="v" if dup else FAMILY_MARKERS.get(fam, "o"),
+                      ms=6 * sc, lw=2 * sc,
                       mfc=st["mfc"] or c, mew=1.6 * sc, label=mlabel(m))
             sq = np.sqrt(d["N"])
             row[0].plot(d["N"], d["sigma"], **kw)

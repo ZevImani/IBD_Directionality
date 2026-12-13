@@ -39,10 +39,21 @@ methods:
     refine: sine
     ref_mult: 20
     min_pitch: 50
+  fnd_parab_disc_t20:
+    type: fnd
+    discrete: true
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+    ref_mult: 20
+    min_pitch: 50
 plots:
 - figure: methods
   name: fnd_cell
   methods:
   - centroid_disc
+  - fnd_parab_disc_t20
   - fnd_sine_disc_t20
   ref: centroid_disc

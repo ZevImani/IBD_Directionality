@@ -11,7 +11,7 @@
 2. HopLattice cloud-in-cell templates equal a Monte Carlo over random vertex cell phases.
    The cell-hop FND's quarter-turn templates (built from angles mod 90) equal the direct ones.
 3. Injection recovery on real MC (theta_true = 10 deg), discrete and continuous, with zoom;
-   includes the cell-hop FND (fnd discrete: true, |sin| fit).
+   includes the cell-hop FND (fnd discrete: true, |sin| fit and parabola).
 4. Seconds per estimate for each emd_crlb method at the grid's largest N.
 """
 import time
@@ -138,6 +138,7 @@ def check_recovery(ev, rng, th=10.0, K=6, N=2000, only=None):
         "emd_sliced_disc_t5":  {"type": "emd_sliced", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1], "ref_mult": 5},
         "emd_exact_disc":      {"type": "emd_exact", "discrete": True, "scan": [-180, 175, 5], "zoom": [5, 1]},
         "fnd_sine_disc_t5":    {"type": "fnd", "discrete": True, "scan": [-180, 179, 1], "refine": "sine", "ref_mult": 5},
+        "fnd_parab_disc_t5":   {"type": "fnd", "discrete": True, "scan": [-180, 179, 1], "refine": "parabolic", "ref_mult": 5},
         "centroid_disc":       {"type": "centroid", "discrete": True},
     }
     ms = {k: build(k, v) for k, v in specs.items() if only is None or k in only}

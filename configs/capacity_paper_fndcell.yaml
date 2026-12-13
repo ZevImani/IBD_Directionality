@@ -11,7 +11,10 @@
 # and only the centroids run there.
 #   python run.py configs/capacity_paper_fndcell.yaml --jobs N      (CPU only)
 #   sbatch slurm/capacity_paper_fndcell.sh
-# Plots: Fig. 4 / exposure figure from capacity_paper with sources: {fnd_sine_disc_t20: capacity_paper_fndcell}.
+# 2026-12-13: fnd_parab_disc_t20 added (same loss curves as the sine one, cached per trial). The full-circle |sin|
+# fit biases the cell-hop FND by -0.85 deg at 150 mm, theta_true = 30 (README issue 14); the parabola does not,
+# at the same sigma. The rerun must reproduce fnd_sine_disc_t20 trial for trial (same draws).
+# Plots: Fig. 4 / exposure figure from capacity_paper with sources: {fnd_parab_disc_t20: capacity_paper_fndcell}.
 name: capacity_paper_fndcell
 seed: 24
 data: {max_events: 2000000, ref_from: 2000000}
@@ -25,5 +28,6 @@ sweep:
 methods:
   centroid_disc:       {type: centroid, discrete: true}
   fnd_sine_disc_t20:   {type: fnd, discrete: true, scan: [-180, 179, 1], refine: sine, ref_mult: 20, min_pitch: 50}
+  fnd_parab_disc_t20:  {type: fnd, discrete: true, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 50}
 plots:
-  - {figure: methods, name: fnd_cell, methods: [centroid_disc, fnd_sine_disc_t20], ref: centroid_disc}
+  - {figure: methods, name: fnd_cell, methods: [centroid_disc, fnd_parab_disc_t20, fnd_sine_disc_t20], ref: centroid_disc}

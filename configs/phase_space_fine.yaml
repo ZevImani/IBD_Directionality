@@ -14,7 +14,7 @@
 #   - emd_sliced is the unbinned point-cloud OT estimator: sliced W1 on the true displacement
 #     clouds, split-half template, full-circle zoom search. Settings are paper_main's, so the
 #     two runs are the same estimator. Pitch enters it only through the usable cut |r| > dx/sqrt(2),
-#     as for centroid_cont (README EMD notes, "Readout"). device: cuda runs the same loss in torch
+#     as for centroid_cont (FINDINGS.md EMD notes, "Readout"). device: cuda runs the same loss in torch
 #     (selftest_emd, 1.8e-15 mm): measured 2026-12-03 on a MIG 3g.20gb slice (job 65960266), one
 #     estimate takes 0.029 s at N = 10k, 0.215 s at 100k, 1.16 s at 500k, against 0.56 / 6.3 s on
 #     one CPU core. So it runs to N = 500k like the centroids (no max_N).
@@ -33,7 +33,11 @@ methods:
   fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic, min_pitch: 1, max_grid: 450, max_N: 100000}
   emd_sliced:    {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, device: cuda}
 plots:
-  - {figure: phase3d, method: centroid_disc}                               # the paper figure
+  - {figure: phase2d, method: centroid_disc}                               # the paper figure (Fig. 2)
+  - {figure: phase2d, method: emd_sliced, name: phase2d_emd}              # same map for EMD (continuous)
+  - {figure: phase2d, method: fnd_parab, name: phase2d_fnd}               # same map for FND (continuous, parabola; 1-150 mm, N <= 1e5)
+  - {figure: phase2d_multi, methods: [centroid_disc, emd_sliced, fnd_parab], titles: ["centroid (cell)", "EMD (continuous)", "FND (continuous, parabola)"]}  # Fig. 2 candidate, 3 panels
+  - {figure: phase3d, method: centroid_disc}                               # earlier 3-D version of Fig. 2
   - {figure: phase3d, method: centroid_disc, overlay: emd_sliced, name: phase3d_emd_overlay}
   - {figure: phase3d, method: centroid_cont, overlay: emd_sliced, name: phase3d_cont_emd}
   - {figure: phase3d, method: emd_sliced, name: phase3d_emd}

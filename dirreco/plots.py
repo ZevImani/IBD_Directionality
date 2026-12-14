@@ -53,6 +53,7 @@ def plabel(p):
 
 # Display names for figure text; config keys stay the identifiers in every CSV. Unknown keys
 # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
+# "EMD" = sliced W1 template matching (the paper's name, Zev 2026-12-09/13); exact W1 keeps its name.
 METHOD_LABELS = {
     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
     "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
@@ -60,10 +61,10 @@ METHOD_LABELS = {
     "fnd_sine_disc_t20": r"FND ($|\sin|$ fit, cell, 20$N$ template)",
     "fnd_parab_disc_t20": r"FND (parabola, cell, 20$N$ template)",
     "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
-    "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
-    "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
-    "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
-    "emd_sliced_disc_t20": r"sliced $W_1$ (cell, 20$N$ template)",
+    "emd_sliced": r"EMD (continuous, split-half)",
+    "emd_sliced_t20": r"EMD (continuous, 20$N$ template)",
+    "emd_sliced_disc": r"EMD (cell, split-half)",
+    "emd_sliced_disc_t20": r"EMD (cell, 20$N$ template)",
     "emd_exact": r"exact $W_1$ (continuous, split-half)",
     "emd_exact_disc": r"exact $W_1$ (cell, split-half)",
     "emd_exact_disc_t20": r"exact $W_1$ (cell, 20$N$ template)",
@@ -1033,23 +1034,126 @@ def smearing(run, methods=None):
     return fig
 
 
+def _pow10_axis(axis, lo, hi, minor=True):
+    """An axis whose data are log10 values: major ticks at the integers labeled 10^n, minor
+    ticks at log10(k 10^n), k = 2..9. Only the labels change, not the data."""
+    n = np.arange(np.floor(lo), np.ceil(hi) + 1)
+    axis.set_major_locator(matplotlib.ticker.FixedLocator(n))
+    axis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: rf"$10^{{{v:.0f}}}$"))
+    if minor:
+        axis.set_minor_locator(matplotlib.ticker.FixedLocator(
+            [np.log10(k) + e for e in n for k in range(2, 10)]))
+
+
+def _phase_grid(run, method):
+    s = run.summary
+    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
+    return (s[s.method == method].pivot_table(index="N", columns="pitch_mm", values="sigma")
+            .dropna(how="all").dropna(axis=1, how="all"))
+
+
+def _phase2d_panel(ax, pv, norm, levels, cmap):
+    """One sigma_theta(dx, N) map on ax from pivot pv (index N, columns pitch): colored cells with
+    edges at the log midpoints, missing points white, labeled contours at `levels` (degrees),
+    10^n axis labels. Contour lines are dark where the colormap is light and white where it is
+    dark, so they stay visible with either orientation of the colormap."""
+    x, y, S = np.log10(pv.columns.values), np.log10(pv.index.values), pv.values
+
+    def edges(c):
+        m = (c[1:] + c[:-1]) / 2
+        return np.r_[2 * c[0] - m[0], m, 2 * c[-1] - m[-1]]
+
+    ax.grid(False)
+    ax.set_facecolor("white")                    # missing grid points show as white cells
+    cm = plt.get_cmap(cmap)
+    mesh = ax.pcolormesh(edges(x), edges(y), np.ma.masked_invalid(S), cmap=cm, norm=norm, shading="flat")
+    lv = [v for v in levels if np.nanmin(S) < v < np.nanmax(S)]
+    if lv:
+        lum = [np.dot(cm(norm(v))[:3], (0.299, 0.587, 0.114)) for v in lv]
+        cols = ["0.1" if L > 0.5 else "w" for L in lum]
+        cs = ax.contour(x, y, np.log10(S), levels=np.log10(lv), colors=cols, linewidths=1.0,
+                        linestyles="solid")
+        ax.clabel(cs, fmt=lambda v: f"{10 ** v:g}°", fontsize=8.5)
+    _pow10_axis(ax.xaxis, *edges(x)[[0, -1]]); _pow10_axis(ax.yaxis, *edges(y)[[0, -1]])
+    ax.set_xlim(edges(x)[[0, -1]]); ax.set_ylim(edges(y)[[0, -1]])
+    return mesh
+
+
+def _phase_colorbar(fig, mesh, ax, levels, color, lo, hi):
+    cb = fig.colorbar(mesh, ax=ax, pad=0.02)
+    if color == "log":
+        cb.set_ticks([v for v in levels if lo <= v <= hi])
+        cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        cb.ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    cb.set_label(r"$\sigma_\theta$ [deg], log scale" if color == "log" else r"$\sigma_\theta$ [deg]")
+    return cb
+
+
+def _phase_norm(S, color):
+    lo, hi = np.nanmin(S), np.nanmax(S)
+    return (matplotlib.colors.LogNorm(lo, hi) if color == "log" else matplotlib.colors.Normalize(0, hi)), lo, hi
+
+
+@figure("phase2d")
+def phase2d(run, method="centroid_disc", levels=(0.2, 0.5, 1, 2, 5, 10), color="log", cmap="viridis_r",
+            title=True):
+    """Map of sigma_theta(dx, N) for one method (_phase2d_panel). color: "log" (color in log sigma,
+    colorbar labeled in degrees at `levels`) or "linear". cmap: reversed viridis by default, so a
+    smaller (better) sigma is lighter."""
+    pv = _phase_grid(run, method)
+    norm, lo, hi = _phase_norm(pv.values, color)
+    fig, ax = plt.subplots(figsize=(6.4, 4.8))
+    mesh = _phase2d_panel(ax, pv, norm, levels, cmap)
+    ax.set(xlabel=r"pitch $\Delta x$ [mm]", ylabel=r"usable events $N$")
+    _phase_colorbar(fig, mesh, ax, levels, color, lo, hi)
+    if title:
+        ax.set_title(rf"$\sigma_\theta(\Delta x, N)$: {mlabel(method)}")
+    return fig
+
+
+@figure("phase2d_multi")
+def phase2d_multi(run, methods=("centroid_disc", "emd_sliced", "fnd_parab"), titles=None,
+                  levels=(0.2, 0.5, 1, 2, 5, 10, 20), color="log", cmap="viridis_r", sources=None,
+                  size=None):
+    """phase2d for several methods side by side, one panel each, on the union of their
+    (pitch, N) grids and one shared color scale, so equal colors mean equal sigma. Points a method
+    lacks are white. sources: {method: study} takes that method's summary from another study with
+    the same grid (e.g. an FND rerun). titles: panel titles (default: display names)."""
+    from . import results
+    pvs = []
+    for m in methods:
+        r = results.load_run(sources[m]) if sources and m in sources else run
+        pvs.append(_phase_grid(r, m))
+    cols = sorted(set().union(*[p.columns for p in pvs])); idx = sorted(set().union(*[p.index for p in pvs]))
+    pvs = [p.reindex(index=idx, columns=cols) for p in pvs]
+    norm, lo, hi = _phase_norm(np.concatenate([p.values.ravel() for p in pvs]), color)
+    n = len(methods)
+    fig, axs = plt.subplots(1, n, figsize=size or (3.6 * n + 1.0, 3.9), sharey=True, constrained_layout=True)
+    axs = np.atleast_1d(axs)
+    for k, (ax, m, pv) in enumerate(zip(axs, methods, pvs)):
+        mesh = _phase2d_panel(ax, pv, norm, levels, cmap)
+        ax.set_xlabel(r"pitch $\Delta x$ [mm]")
+        ax.set_title(titles[k] if titles else mlabel(m))
+    axs[0].set_ylabel(r"usable events $N$")
+    _phase_colorbar(fig, mesh, list(axs), levels, color, lo, hi)
+    return fig
+
+
 @figure("phase3d")
 def phase3d(run, method="centroid_disc", overlay=None):
     """3D surface log sigma_theta(dx, N) for one method. `overlay` draws a second method on the
-    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open."""
-    s = run.summary
-    s = s[s["theta_true"] == s["theta_true"].iloc[0]]
-
+    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open.
+    Axes hold log10 values, labeled 10^n."""
     def grid(m):
-        return s[s.method == m].pivot_table(index="N", columns="pitch_mm", values="sigma")
+        return _phase_grid(run, m)
 
-    pv = grid(method).dropna(how="all").dropna(axis=1, how="all")
+    pv = grid(method)
     X, Y = np.meshgrid(np.log10(pv.columns.values), np.log10(pv.index.values))
     fig = plt.figure(figsize=(9, 8))
     ax = fig.add_subplot(111, projection="3d")
     surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k",
                            alpha=0.6 if overlay else 0.9)   # mplot3d does not depth-sort artists
-    title = rf"$\sigma_\theta(\Delta x, N)$: {method}"
+    title = rf"$\sigma_\theta(\Delta x, N)$: {mlabel(method)}"
     if overlay:
         po = grid(overlay).reindex(index=pv.index, columns=pv.columns)
         ax.plot_wireframe(X, Y, np.log10(po.values), color="tab:red", lw=0.9)
@@ -1059,10 +1163,15 @@ def phase3d(run, method="centroid_disc", overlay=None):
         title = rf"$\sigma_\theta(\Delta x, N)$: {method} (surface) vs {overlay} (wireframe)"
     ax.view_init(elev=24, azim=-215)
     ax.zaxis.labelpad = 10                       # clear of the z tick labels
-    ax.set(xlabel=r"$\log_{10}\Delta x$ [mm]", ylabel=r"$\log_{10}N$", zlabel=r"$\log_{10}\sigma_\theta$ [deg]",
-           title=title)
-    fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08,
-                 label=r"$\log_{10}\sigma_\theta$ [deg]")
+    ax.set(xlabel=r"$\Delta x$ [mm]", ylabel=r"$N$", zlabel=r"$\sigma_\theta$ [deg]", title=title)
+    Z = np.log10(pv.values)
+    for axis, v in ((ax.xaxis, X), (ax.yaxis, Y), (ax.zaxis, Z)):
+        lim = (np.nanmin(v), np.nanmax(v))
+        _pow10_axis(axis, *lim, minor=False)        # mplot3d draws no minor ticks
+    ax.set_xlim(X.min(), X.max()); ax.set_ylim(Y.min(), Y.max())
+    ax.set_zlim(np.floor(np.nanmin(Z) * 2) / 2, np.ceil(np.nanmax(Z) * 2) / 2)
+    cb = fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08, label=r"$\sigma_\theta$ [deg]")
+    _pow10_axis(cb.ax.xaxis, np.nanmin(Z), np.nanmax(Z))
     return fig
 
 

@@ -61,6 +61,17 @@ methods:
     refine: parabolic
     device: cuda
 plots:
+- figure: phase2d
+  method: centroid_disc
+- figure: phase2d
+  method: emd_sliced
+  name: phase2d_emd
+- figure: phase2d
+  method: fnd_parab
+  name: phase2d_fnd
+- figure: phase2d_multi
+  methods: [centroid_disc, emd_sliced, fnd_parab]
+  titles: [centroid (cell), EMD (continuous), 'FND (continuous, parabola)']
 - figure: phase3d
   method: centroid_disc
 - figure: phase3d

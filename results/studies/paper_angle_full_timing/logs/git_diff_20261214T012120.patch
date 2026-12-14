@@ -1,0 +1,42 @@
+diff --git a/configs/phase_space_t20.yaml b/configs/phase_space_t20.yaml
+index 5468ee4..162378b 100644
+--- a/configs/phase_space_t20.yaml
++++ b/configs/phase_space_t20.yaml
+@@ -15,8 +15,9 @@
+ #     (150 mm: 691k usable, so N <= 30k there).
+ #   - FND: min_pitch 1, max_grid 450, as in phase_space_fine. fnd_parab_t20 shares fnd_sine_t20's
+ #     loss curves, so the refinement comparison comes free.
+-#   - Continuous readout for EMD and FND (cell-hop EMD/FND at fine pitch untested in cost). The
+-#     centroid panel stays centroid_disc; cell and continuous centroids differ by < 1% below 25 mm.
++#   - Continuous readout for EMD and FND (cell-hop EMD/FND at fine pitch untested in cost). The figure's
++#     centroid panel is centroid_cont so all three panels share one readout (Zev, 2026-12-14): the cell
++#     centroid is 5-26% wider at 50-150 mm (FINDINGS issue 16), which would favor EMD/FND from readout alone.
+ # seed 17: phase_space_fine's (identical draws where R = N, see above).
+ # Timed 2026-12-13 (K = 2, gpu_test 2314301, MIG 3g.20gb, 4 cores, --jobs 4): see slurm/phase_space_t20.sh.
+ name: phase_space_t20
+@@ -32,4 +33,4 @@ methods:
+   fnd_parab_t20:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 1, max_grid: 450, max_N: 100000}
+   emd_sliced_t20: {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20, device: cuda, max_N: 100000}
+ plots:
+-  - {figure: phase2d_multi, methods: [centroid_disc, emd_sliced_t20, fnd_sine_t20], titles: ["centroid (cell)", "EMD (cont., 20N)", "FND (cont., |sin| fit, 20N)"]}
++  - {figure: phase2d_multi, methods: [centroid_cont, emd_sliced_t20, fnd_sine_t20], titles: ["centroid", "EMD (20N template)", "FND (20N template)"]}  # Paper C Fig. 2: continuous readout in all three panels
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index 61a92f9..4ca55e8 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -576,10 +576,12 @@ def angle(run, methods=None, n_boot=1000):
+         if crlb is not None:
+             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
+             if not cb.empty:   # only over the sampled theta range, so a sub-degree sweep keeps its x axis
+-                x = np.linspace(st["theta"].min(), st["theta"].max(), 100)
+-                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
++                x = np.linspace(st["theta"].min(), st["theta"].max(), 400)
++                xo = np.mod(x, 90.0)
++                xo = np.minimum(xo, 90.0 - xo)   # crlb_angle.csv spans the octant 0-45; fold by lattice symmetry
++                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
+                             label="CRLB cell-hop")
+-                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
++                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
+                             label="CRLB continuous")
+         row[1].axhline(1.0, color="#52514e", lw=1.2)
+         row[2].axhline(0.0, color="#52514e", lw=1.2)

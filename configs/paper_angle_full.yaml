@@ -1,0 +1,29 @@
+# Full-circle companion to paper_angle_fndcell (Paper C §3.5, direction dependence), replacing the
+# archived full360 sweep (Supplementary Fig. S3: 5 trials per angle, FND settings unrecorded, and a
+# 150 mm spread below the continuous CRLB, so it probably searched a window around the truth).
+# Cell readout, cell centroid and cell-hop FND (20N template, |sin| fit and parabola on the same loss
+# curves, full-circle 1-deg scan), theta_true over all eight octants in 5-deg steps.
+#   python run.py configs/paper_angle_full.yaml --jobs N      (CPU only)
+#
+# Choices (2026-12-14):
+#   - same_samples: false. The lattice repeats every 90 deg and is mirror-symmetric, so with reused
+#     draws the other seven octants would largely repeat the first (paper_angle_fndcell). Fresh draws
+#     per angle make every octant an independent test of a pull toward the axes or of a wrap/sign
+#     error away from 0-45 deg. The angle figure still pairs each method with the centroid per trial.
+#   - 150 and 50 mm, N = 300 and 3000, K = 500: paper_angle_fndcell's grid, as §3.5 quotes.
+#     No N = 1e4 (the old sweep's N; ~3x the cost) and no EMD (flat in paper_angle; ~10x the cost).
+# seed 25: unused by any other study.
+name: paper_angle_full
+seed: 25
+sweep:
+  pitch_mm: [150, 50]
+  N: [300, 3000]
+  theta_true: {start: 0, stop: 355, step: 5}
+  same_samples: false
+  K: 500
+methods:
+  centroid_disc:      {type: centroid, discrete: true}
+  fnd_sine_disc_t20:  {type: fnd, discrete: true, scan: [-180, 179, 1], refine: sine, ref_mult: 20, min_pitch: 50}
+  fnd_parab_disc_t20: {type: fnd, discrete: true, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 50}
+plots:
+  - {figure: angle}                                  # Theta, ratio to centroid_disc and relative bias vs theta_true

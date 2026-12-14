@@ -4,7 +4,7 @@
     python ldm/closure.py ldm_closure ldm_closure_gen          (from emd_paper/; run names or dirs)
 
 Prints, per pitch / N / method, sigma_gen / sigma_real with its error, the real and generated biases and their difference, plus
-the pool-level eff and theta0 ratios, and writes <gen run>/plots/closure.png. A generator that
+the pool-level eff and theta0 ratios, and writes <gen run>/plots/closure.{png,pdf}. A generator that
 is good enough for the paper gives sigma ratios consistent with 1 everywhere (pull |z| < 2-3) and
 gen - real biases consistent with 0 (the error includes each pool's own direction offset).
 """
@@ -47,26 +47,36 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    from dirreco.plots import FAMILY_COLORS, _panel_labels, mlabel, plabel
     pitches = sorted(m["pitch_mm"].unique(), reverse=True)
-    fig, axes = plt.subplots(1, len(pitches), figsize=(4 * len(pitches), 3.6), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, len(pitches), figsize=(2.4 * len(pitches), 2.6), sharey=True, squeeze=False)
     for ax, p in zip(axes[0], pitches):
         sub = m[m["pitch_mm"] == p]
         methods = sorted(sub["method"].unique())
         for j, meth in enumerate(methods):
             s = sub[sub["method"] == meth].sort_values("N")
-            x = s["N"] * (1 + 0.06 * (j - (len(methods) - 1) / 2))
-            ax.errorbar(x, s["ratio"], s["ratio_err"], fmt="o", ms=4, capsize=2, label=meth)
+            x = s["N"] * (1 + 0.08 * (j - (len(methods) - 1) / 2))
+            fam = "emd" if meth.startswith("emd") else meth.split("_")[0]
+            c = FAMILY_COLORS.get(fam, "#7f7f7f")
+            hollow = meth.endswith("_cont")   # continuous centroid: hollow, cell centroid: filled
+            ax.errorbar(x, s["ratio"], s["ratio_err"], fmt="o", ms=3.5, capsize=1.5, lw=1, color=c,
+                        mfc="white" if hollow else c, label=mlabel(meth))
         ax.axhline(1, color="k", lw=0.7)
         ax.set_xscale("log")
-        ax.set_xlabel("N (usable events)")
-        ax.set_title(f"pitch {p:g} mm")
-    axes[0, 0].set_ylabel(r"$\sigma_\theta$ generated / real")
-    axes[0, -1].legend(fontsize=8)
-    fig.tight_layout()
+        ax.set_xlabel(r"usable events $N$", fontsize=8)
+        ax.set_title(plabel(p), fontsize=9)
+        ax.tick_params(labelsize=7)
+    axes[0, 0].set_ylabel(r"$\sigma_\theta$ generated / simulated", fontsize=8)
+    h, lab = axes[0, 0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=len(lab), fontsize=7, frameon=False)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig._panel_fontsize = 9
+    _panel_labels(fig)
     out = gen.plot_dir / "closure.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out, dpi=140)
-    print(f"Wrote {out}")
+    fig.savefig(out, dpi=200)
+    fig.savefig(out.with_suffix(".pdf"))
+    print(f"Wrote {out} and {out.with_suffix('.pdf').name}")
 
 
 if __name__ == "__main__":

@@ -20,6 +20,11 @@
 #   K = 2) = 100 min -> -t 01:45:00. (One GPU with 4 workers: ~3.1 h.)
 # Cores: 6 workers at ~0.7 core each (2.8 of 4 measured) = 4.2 -> -c 5, --jobs 6 (GPU-bound workers).
 # Memory: 3.95 GB at 4 workers = ~0.75 main + ~0.8 per worker -> 0.75 + 6 x 0.8 = 5.55 x 1.15 = 6.4 -> 7G.
+# MEASURED 2026-12-13/14 (array 2316849, full A100-80GB, holygpu8a27103, 6 workers): task 0 33:44, task 1
+#   37:33 (2.8x faster than the model above: the K = 2 x 110 extrapolation and the 1.3x slowdown were both
+#   high); TotalCPU 2:45 / 3:03 h = 4.9 of 5 cores busy; MaxRSS 6.84 / 6.45 GB (98% of the 7G request).
+#   Requests now 1.15x measured: -t 00:45:00 (was 01:45:00), --mem=8G (was 7G); -c 5 kept.
+#   Merge (job 2316850): 45 s, MaxRSS 0.14 GB as sampled; 2G kept, since the event pool loads at start-up.
 # Resume: a shard whose results/studies/phase_space_t20_shard<i>of2/logs/config.yaml exists resumes, so
 #   resubmitting after a timeout only reruns the missing tasks (resubmit one task with --array=<i>).
 # Partition: iaifi_gpu, 1 GPU per task, 2 GPUs (budget 2-3). Disk: ~20 MB of trials in total.
@@ -28,8 +33,8 @@
 #SBATCH --array=0-1
 #SBATCH --gres=gpu:1
 #SBATCH -c 5
-#SBATCH --mem=7G
-#SBATCH -t 01:45:00
+#SBATCH --mem=8G
+#SBATCH -t 00:45:00
 #SBATCH -o results/slurm_logs/%x-%A_%a.out
 #SBATCH --mail-type=END,FAIL
 # Mail goes to the address on your cluster account; add --mail-user=<address> on the sbatch line to override.

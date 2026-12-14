@@ -15,8 +15,9 @@
 #     (150 mm: 691k usable, so N <= 30k there).
 #   - FND: min_pitch 1, max_grid 450, as in phase_space_fine. fnd_parab_t20 shares fnd_sine_t20's
 #     loss curves, so the refinement comparison comes free.
-#   - Continuous readout for EMD and FND (cell-hop EMD/FND at fine pitch untested in cost). The
-#     centroid panel stays centroid_disc; cell and continuous centroids differ by < 1% below 25 mm.
+#   - Continuous readout for EMD and FND (cell-hop EMD/FND at fine pitch untested in cost). The figure's
+#     centroid panel is centroid_cont so all three panels share one readout (Zev, 2026-12-14): the cell
+#     centroid is 5-26% wider at 50-150 mm (FINDINGS issue 16), which would favor EMD/FND from readout alone.
 # seed 17: phase_space_fine's (identical draws where R = N, see above).
 # Timed 2026-12-13 (K = 2, gpu_test 2314301, MIG 3g.20gb, 4 cores, --jobs 4): see slurm/phase_space_t20.sh.
 name: phase_space_t20
@@ -32,4 +33,4 @@ methods:
   fnd_parab_t20:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 1, max_grid: 450, max_N: 100000}
   emd_sliced_t20: {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20, device: cuda, max_N: 100000}
 plots:
-  - {figure: phase2d_multi, methods: [centroid_disc, emd_sliced_t20, fnd_sine_t20], titles: ["centroid (cell)", "EMD (cont., 20N)", "FND (cont., |sin| fit, 20N)"]}
+  - {figure: phase2d_multi, methods: [centroid_cont, emd_sliced_t20, fnd_sine_t20], titles: ["centroid", "EMD (20N template)", "FND (20N template)"]}  # Paper C Fig. 2: continuous readout in all three panels

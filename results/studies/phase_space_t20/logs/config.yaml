@@ -77,10 +77,10 @@ methods:
 plots:
 - figure: phase2d_multi
   methods:
-  - centroid_disc
+  - centroid_cont
   - emd_sliced_t20
   - fnd_sine_t20
   titles:
-  - centroid (cell)
-  - EMD (cont., 20N)
-  - FND (cont., |sin| fit, 20N)
+  - centroid
+  - EMD (20N template)
+  - FND (20N template)

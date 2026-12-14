@@ -144,6 +144,7 @@ Paper numbers come from studies with K ≥ 200 trials per grid point and full-ci
 | `paper_main`, `paper_main_fnd` | Headline grid: centroids, FND and sliced/exact W1 against the CRLB, pitch 1–150 mm, N = 10²–10⁴ |
 | `emd_crlb` | EMD vs centroid vs CRLB with N-event and 20N-event templates, both readouts |
 | `phase_space_fine` | σ over 12 pitches (0.5–150 mm) × 15 event counts (10²–5·10⁵) |
+| `phase_space_t20` | The same grid for the centroid, EMD and FND with 20N templates (EMD and FND to N = 10⁵) |
 | `capacity_paper`, `capacity_paper_fndcell` | All estimators on the same events, at fixed usable and at fixed incident counts, 150/50/5 mm |
 | `cellhop_matched` | Matched incident-count comparison on cell hops |
 | `landscape_paper`, `landscape_paper_sinkhorn` | Shape of each objective L(φ) over the full circle |
@@ -162,7 +163,7 @@ The other configs are exploratory or diagnostic, including the first port of Max
 | Figure | Study | `plot.py` figure name |
 |---|---|---|
 | Objective shapes | `landscape_paper` | `landscape_shapes` |
-| σ over pitch and event count | `phase_space_fine` | `phase2d` |
+| σ over pitch and event count | `phase_space_t20` | `phase2d_multi` |
 | Capacity (fixed usable events) | `capacity_paper` | `capacity_pitch_cell` |
 | Exposure (fixed incident events) | `capacity_paper` | `exposure_pitch_cell` |
 | Matched incident count, cell hops | `cellhop_matched` | `cellhop` |

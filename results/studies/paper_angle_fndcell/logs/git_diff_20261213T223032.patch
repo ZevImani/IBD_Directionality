@@ -1,0 +1,250 @@
+diff --git a/README.md b/README.md
+index b3a0e85..3091226 100644
+--- a/README.md
++++ b/README.md
+@@ -257,11 +257,12 @@ To add a figure, decorate a function with `@figure` in `plots.py`.
+ | `smearing_paper` | — (done 2026-12-10, job 892281, results in issue 13; paper-grade successor of `smearing`: σ_smear 0–50 mm applied to measurement *and* reference (`apply_to: both`), centroid ×2, `fnd_sine`, EMD 20N template (continuous and cell-hop ≥ 50 mm), full-circle searches, pitch 150/50/5 mm, N = 10³/10⁴, θ_true 0/30°, K = 200; seed 22; CPU; `sbatch slurm/smearing_paper.sh`) | smearing |
+ | `capacity_paired` | — (done 2026-12-10, job 892284, results in issue 13; Fig. 4 = `capacity_pitch` (one column per pitch, cell readout with continuous EMD/CNN at 5 mm, paired ratio to the cell centroid); all four estimators on the same draws for Paper C's capacity figure: centroid ×2, `fnd_sine`, EMD 20N (continuous; cell-hop ≥ 50 mm), CNN (`cnn_capacity`'s checkpoints), pitch 150/50/5 mm, N = 10²–10⁴, θ_true 0/30°, K = 200; draws from the CNN's held-out first 2M events, so EMD skips 150 mm at N = 10⁴ (needs 21N = 210k usable, pool has ~154k); seed 23; GPU; `sbatch slurm/capacity_paired.sh`) | capacity_disc, capacity_cont, capacity_pitch, methods |
+ | `capacity_paper` | — (new 2026-12-10; successor of `capacity_paired` for Paper C Fig. 4 and the exposure figure: every estimator on the same draws over the same range. Adds `fnd_sine_t20` (FND with a 20N template, like EMD), references from events [2M, end) (`data.ref_from`, so 20N templates fit everywhere, incl. 150 mm N = 10⁴), an `n_total` sweep 10³–10⁵ at every pitch, and the CNN with `chunk: true` above N = 10⁴; pitch 150/50/5 mm, N = 10²–10⁴, θ_true 0/30°, K = 200; seed 24; GPU; K = 2 timing on interactive 1118523; finished 2026-12-10: 58 points in batch 1123034 (timed out after an OOM), the last two (5 mm, n_total = 10⁵) resumed on interactive 1179133; `sbatch slurm/capacity_paper.sh`) | capacity_pitch, exposure_pitch, fnd_reference, methods |
+-| `capacity_paper_fndcell` | — (done 2026-12-11, job 1709174; rerun 2026-12-13, job 2141507, with `fnd_parab_disc_t20` added, which Figs. 4/5 now use; results in issue 14; cell-hop FND, parabola and `fnd_sine_disc_t20`, on `capacity_paper`'s draws, same seed/sweep, for a like-for-like Fig. 4: FND there binned the exact displacements while the other methods read cell hops at 150/50 mm. `centroid_disc` is bit-identical to `capacity_paper`'s at 150/50 mm (8000/8000 trials). Fig. 4 = `capacity_paper` `capacity_pitch_cell`, exposure figure = `exposure_pitch_cell` (both take FND from here via `sources:`); CPU; `sbatch slurm/capacity_paper_fndcell.sh`, which also re-renders Fig. 1 without the index-paired curve (`landscape_paper` `landscape_shapes`) and the smearing PDF) | fnd_cell |
++| `capacity_paper_fndcell` | — (done 2026-12-11, job 1709174; rerun 2026-12-13, job 2141507, with `fnd_parab_disc_t20` added; since 2026-12-13 (Zev: one FND refinement paper-wide) Paper C Figs. 3/4 (`capacity_pitch_cell`, `exposure_pitch_cell`) use `fnd_sine_disc_t20` again; results in issue 14; cell-hop FND, parabola and `fnd_sine_disc_t20`, on `capacity_paper`'s draws, same seed/sweep, for a like-for-like Fig. 4: FND there binned the exact displacements while the other methods read cell hops at 150/50 mm. `centroid_disc` is bit-identical to `capacity_paper`'s at 150/50 mm (8000/8000 trials). Fig. 4 = `capacity_paper` `capacity_pitch_cell`, exposure figure = `exposure_pitch_cell` (both take FND from here via `sources:`); CPU; `sbatch slurm/capacity_paper_fndcell.sh`, which also re-renders Fig. 1 without the index-paired curve (`landscape_paper` `landscape_shapes`) and the smearing PDF) | fnd_cell |
+ | `paper_angle_fnd` | — (done 2026-12-10, job 892286, results in issue 13; does the |sin| fit remove FND's dependence on θ_true mod 1° (Max's full360 alternation, 5.42 vs 8.69° at 5 mm)? θ_true = 0, 0.25, 0.5, 0.75°, `fnd_parab` and `fnd_sine` on shared loss curves plus both centroids, pitch 150/50/5 mm, N = 300/3000/10⁴, K = 500, same samples; seed 24; CPU; `sbatch slurm/paper_angle_fnd.sh`) | angle |
+ | `paper_angle` | — (new; headline angle study: `paper_main`'s methods minus `emd_exact`, θ_true 0–45° in 5° steps, same samples, pitch 150/50/5 mm, N = 300 and 3000, K = 500, full-circle searches; `sbatch slurm/paper_angle.sh`. Done 2026-11-28: N = 300 in job 64386735 (timed out), N = 3000 resumed in job 64537940; result in issue 9) | angle, methods, methods_cont |
+ | `scan_window` | — (new; Max's review 2026-11-29: does `emd_compare`'s low-N edge over the centroid come from its truth-centred ±15° window? `emd_sliced`, `emd_sliced_max` and the three `mmd` kernels, each as `_w15` (emd_compare's `scan: [-15, 15, 1]`) and `_full` (paper_main's full-circle zoom) on the same samples, plus both centroids, and `emd_exact_full` (N ≤ 1k) and `emd_sinkhorn_full` for solver equivalence (issue 11); window fixed while θ_true = 0, 10, 25°; pitch 150/50/5 mm, N = 100/300/1000, K = 200, same samples; GPU (geomloss). The ±15°-clipped centroid comparator is computed post hoc by `@figure scan_window`. Done 2026-12-01: job 65105639 timed out at 20 of 27 grid points, job 65171119 resumed the 7 N = 1k points; result in issues 11 and 12) | scan_window_p150, scan_window_p50, scan_window_p5, scan_window_p50_disc, solver, solver_paper_main |
+-| `phase_space_fine` | — (new 2026-12-03; K = 200 successor of `phase_space` for the paper's 3D phase-space figure: 12 pitches 0.5–150 mm × 15 N 100–500k, θ_true = 0; centroid ×2 and unbinned `emd_sliced` (paper_main settings, `device: cuda`) at all N, `fnd_parab` to N = 100k; `sbatch slurm/phase_space_fine.sh`; K = 2 timing on interactive job 65960266. **Done 2026-12-04** (job 65961563, timed out at 82/179 points, + resume 66032502). The sheet is flat along N: a plane fit log σ = a + b log Δx + c log N gives c = −0.507 for the centroids and `emd_sliced`, −0.509 for `fnd_parab` (σ ∝ N^−1/2, 100 to 500k). Along Δx it bends slightly, the same at every N: rms residual 0.032 dex (`centroid_disc`), 0.046 (`centroid_cont`), 0.044 (`emd_sliced`) against 0.021 dex statistical, with 150 mm 0.01–0.11 dex below the plane (`centroid_disc`); b = −0.04 to −0.07. `fnd_parab` has b = −0.46 and falls below its plane at 1 mm, N ≤ 200 (residual down to −0.26 dex). The bend is the centroid's Θ0(Δx) under the radial cut (150 °√N at 0.5 mm → 96 at 150 mm): σ√N/Θ0 is 1.00 for `centroid_cont` (pitch medians 0.97–1.03) and 1.40 ≈ √2 for `emd_sliced` (split-half; 1.38–1.44 by pitch, 1.31–1.48 by N); `centroid_disc` adds 9/14/17/23% at 50/75/100/150 mm, ≤ 3% below. FND/`centroid_disc` = 11× at 1 mm → 1.45× at 150 mm. `phase3d_edge` shows the sheet as two near edge-on views) | phase3d, phase3d_emd_overlay, phase3d_cont_emd, phase3d_emd, phase3d_fnd, phase3d_edge, phase3d_edge_emd |
++| `phase_space_fine` | — (new 2026-12-03; K = 200 successor of `phase_space` for the paper's 3D phase-space figure: 12 pitches 0.5–150 mm × 15 N 100–500k, θ_true = 0; centroid ×2 and unbinned `emd_sliced` (paper_main settings, `device: cuda`) at all N, `fnd_parab` to N = 100k; `sbatch slurm/phase_space_fine.sh`; K = 2 timing on interactive job 65960266. **Done 2026-12-04** (job 65961563, timed out at 82/179 points, + resume 66032502). The sheet is flat along N: a plane fit log σ = a + b log Δx + c log N gives c = −0.507 for the centroids and `emd_sliced`, −0.509 for `fnd_parab` (σ ∝ N^−1/2, 100 to 500k). Along Δx it bends slightly, the same at every N: rms residual 0.032 dex (`centroid_disc`), 0.046 (`centroid_cont`), 0.044 (`emd_sliced`) against 0.021 dex statistical, with 150 mm 0.01–0.11 dex below the plane (`centroid_disc`); b = −0.04 to −0.07. `fnd_parab` has b = −0.46 and falls below its plane at 1 mm, N ≤ 200 (residual down to −0.26 dex). The bend is the centroid's Θ0(Δx) under the radial cut (150 °√N at 0.5 mm → 96 at 150 mm): σ√N/Θ0 is 1.00 for `centroid_cont` (pitch medians 0.97–1.03) and 1.40 ≈ √2 for `emd_sliced` (split-half; 1.38–1.44 by pitch, 1.31–1.48 by N); `centroid_disc` adds 9/14/17/23% at 50/75/100/150 mm, ≤ 3% below. FND/`centroid_disc` = 11× at 1 mm → 1.45× at 150 mm. `phase3d_edge` shows the sheet as two near edge-on views. Paper Fig. 2 is `phase2d` since 2026-12-13: the `centroid_disc` map with iso-σ contours, log color, 10^n axes; the 150 mm, N = 500k cell is hatched (skipped, pool 691k < 2N)) | phase2d, phase3d, phase3d_emd_overlay, phase3d_cont_emd, phase3d_emd, phase3d_fnd, phase3d_edge, phase3d_edge_emd |
++| `phase_space_t20` | — (new 2026-12-13, not run; Paper C Fig. 2 candidate with three panels: `phase_space_fine`'s seed, sweep (N ≤ 10⁵) and K, with EMD and FND as in Fig. 3: 20N templates, FND with the |sin| fit (parabola on the same loss curves); `phase_space_fine`'s split-half EMD/parabola FND don't match Fig. 3. GPU (EMD on cuda); time it at K = 2 before writing `slurm/phase_space_t20.sh`) | phase2d_multi |
+ | `ldm_closure` | — (new; run on real, then with `--data ldm/samples/<name> --tag gen`, then `ldm/closure.py`) | capacity, closure |
+ | — | `plot_detector_cross_sections_v1_0` | `plot.py data --figure hits` |
+ | — | `compute_crlb_and_parabolic_v1_0` | its Θ0 (the centroid's asymptotic error, not a bound) is the `theta0` column of every run; the Fisher bound is separate, `results/crlb/crlb.csv` (issue 3) |
+@@ -433,6 +434,7 @@ These are carried over from the old README; the details are in `archive/README_2
+    - *50 mm:* parabola 1.16–1.30 over N, 1.07–1.28 over n_total (|sin| fit 1.13–1.29, 1.06–1.26); cell-hop EMD 0.98–1.03, CNN 0.97–1.01.
+    - *Against the old Fig. 4 FND* (`fnd_sine_t20`, exact displacements binned at the pitch): at 150 mm that one was 0.81–0.87× the cell centroid, because it read more information than the cell-hop methods, not because FND is better. On cell hops the advantage is gone. At 50 mm the two FNDs are close (old 1.01–1.17, cell-hop parabola 1.07–1.30).
+    - *For the paper:* once every estimator reads cell hops, FND is the weakest at 150 and 50 mm (7–30% above the cell centroid with the parabola), and the centroid, sliced W1 and the CNN agree within ~5%. The ranking of the old Fig. 4 holds, now from a like-for-like comparison.
++   - *Refinement in the paper (2026-12-13, Zev):* the |sin| fit throughout, for consistency with §3.9 and Refs. B/Yepez. Paired spreads (as in the figure): |sin| 1.06–1.10× the cell centroid at 150 mm and 1.13–1.29× at 50 mm (N = 10²–10⁴), 1–6% below the parabola at every point; FND 50 mm (cell) / 5 mm (cont.) over n_inc = 10³–10⁵: 0.97–1.14 (parabola 0.97–1.17); n_inc = 10⁵ at 150 mm 1.40° (parabola 1.47°). The 150 mm, 30° bias above stays, and the text says so (the plotted spreads exclude it). Pooled RMSE: |sin| lower at 50 mm at every N, at 150 mm lower for N ≤ 10³ but higher for N ≥ 2300 (1.46 vs 1.33° at 10⁴) because of that bias.
+    - *Bias at 150 mm, θ_true = 30°: the |sin| fit (diagnosed 2026-12-13, interactive 2137635, K = 40–100 on fresh draws; script and logs in `~/diag_fndcell/`, outside the repo).* Paired against the cell centroid on the same events, θ̂_FND − θ̂_centroid = −0.74 to −0.92° at every N ≥ 230 in the job (±0.04° at N = 10⁴, ~20σ), flat in N. On the same loss curves, the offset vs the centroid at N = 10⁴ is −0.85 ± 0.07° with the |sin| fit, −0.17 ± 0.08° with the parabola, −0.07 ± 0.09° with the plain argmin and −0.17 ± 0.08° at the fine-scan (0.02°) minimum of the loss; at N = 300 it is −0.85 ± 0.42° vs −0.02 ± 0.47°. So the loss minimum is (nearly) unbiased and the full-circle |sin| fit moves it: the cell-hop loss is not |sin|-shaped far from the minimum, and at 30° its shape is asymmetric about θ_true relative to the lattice axes (at 0° it is symmetric, hence no bias there). Not the vertex cell phase: vertices span ±27 m, their in-cell phase is uniform to ~1%, and forcing it uniform leaves the offset unchanged. At 50 mm (N = 10³) every refinement agrees (offsets ≤ 0.1 ± 0.3°). A residual ~−0.2° (2–3σ) at the loss minimum is about what cell-hop EMD shows on the same draws in `capacity_paper` (paired ≈ −0.2° at N = 10⁴), so it is likely common to the cloud-in-cell templates; not investigated.
+    - *Rerun with the parabola (job 2141507, K = 200, same draws).* The bias is gone: at 150 mm, θ_true = 30°, the paired offset vs the centroid is −0.04 to −0.26° at every N ≥ 230 (|sin| fit −0.74 to −0.92°); at N = 10⁴ it is −0.18 ± 0.05° (θ_true = 30°) and −0.13 ± 0.03° (0°), the ~−0.2° residual above. At 50 mm the two refinements agree to ≤ 0.1° at N ≥ 3000. The price is σ: at 150 mm the parabola is 1–7% wider than the |sin| fit at every point (most at θ_true = 0°, 3–7%), 0–7% at 50 mm. The K = 100 diagnosis did not resolve this (it saw 1.41 vs 1.42° at N = 10⁴). RMSE about θ_true still favors the parabola where the bias matters: 1.49° vs 1.74° at 150 mm, θ_true = 30°, N = 10⁴ (bias −0.34 vs −1.03°, σ 1.45 vs 1.41°). Figs. 4 and 5 show σ about each angle's mean, so they make cell-hop FND look 2–5% worse than the |sin| fit would, in exchange for an estimator whose bias and RMSE can be quoted.
+    - Fig. 4's ratio row now spans 0.90–1.60 (`ratio_range` in the config) so FND stays on scale; points past the range (5 mm FND at N = 100, 2.19) are marked with an arrow and their value at the edge.
+diff --git a/ROADMAP.md b/ROADMAP.md
+index 24ded65..06f0618 100644
+--- a/ROADMAP.md
++++ b/ROADMAP.md
+@@ -101,8 +101,8 @@ Max audited commit `a67cb2e`. He confirmed the summary ratios, the CNN capacity
+   - [x] Fig. 4 remake: `capacity_paired/plots/capacity_pitch.png` (`methods` figure, `by_pitch: col`, `fallback:`), 2026-12-10; PDF in `IBD_PaperC/figures/zev/capacity_paired_capacity_pitch.pdf`.
+ - [x] Paper-grade reruns done 2026-12-10 (jobs 892281/892284/892286; README issue 13): `smearing_paper`, `capacity_paired`, `paper_angle_fnd`. FND shows no θ_true mod 1° dependence at K = 500; Max's 5 mm alternation is consistent with K = 10 noise.
+   - [ ] Put the new numbers and figures into the draft via `/paper`. Done 2026-12-10: objective-shapes figure; capacity figure, exposure figure and comparison table from `capacity_paper` (FND 20N template, print size), with their Results text. Left: smearing section, direction section. Done 2026-12-11: different-cell selection renamed paper-wide; numerical CRLB described in §2.2.
+-  - [x] **Fig. 4 like for like (Zev, 2026-12-11; done 2026-12-11, job 1709174, README issue 14).** `fnd discrete: true` (cell-hop histogram, cloud-in-cell templates) run as `capacity_paper_fndcell` on `capacity_paper`'s draws; `centroid_disc` identical on 8000/8000 trials. Cell-hop FND / cell centroid: 1.05–1.11 at 150 mm, 1.06–1.29 at 50 mm; EMD and CNN within ~5% of the centroid. Fig. 4 (`capacity_pitch_cell`, ratio row widened to 0.90–1.60 on 2026-12-13) and the exposure figure (`exposure_pitch_cell`) redrawn. Next: swap both figures and the comparison table's FND column into the draft via `/paper`.
+-  - [x] Cell-hop FND bias at 150 mm, θ_true = 30°: **the full-circle |sin| fit** (diagnosed 2026-12-13, interactive 2137635). Fixed by `fnd_parab_disc_t20`, rerun 2026-12-13 (job 2141507; centroid_disc 8000/8000 and fnd_sine_disc_t20 8000/8000 reproduced): paired offset vs the centroid −0.04 to −0.26° at N ≥ 230 (was −0.74 to −0.92°); σ 1–7% wider than the |sin| fit, RMSE 1.49 vs 1.74° at N = 10⁴. Parabola / cell centroid: 1.10–1.15 at 150 mm, 1.07–1.30 at 50 mm (README issue 14). Figs. 1, 4, 5, S4 redrawn. Next: swap Figs. 4/5 and the table's FND column into the draft via `/paper`, quoting the parabola's numbers.
++  - [x] **Fig. 4 like for like (Zev, 2026-12-11; done 2026-12-11, job 1709174, README issue 14).** `fnd discrete: true` (cell-hop histogram, cloud-in-cell templates) run as `capacity_paper_fndcell` on `capacity_paper`'s draws; `centroid_disc` identical on 8000/8000 trials. Cell-hop FND / cell centroid: 1.05–1.11 at 150 mm, 1.06–1.29 at 50 mm; EMD and CNN within ~5% of the centroid. Fig. 4 (`capacity_pitch_cell`, ratio row widened to 0.90–1.60 on 2026-12-13) and the exposure figure (`exposure_pitch_cell`) redrawn. Swapped into the draft 2026-12-13 (see below).
++  - [x] Cell-hop FND bias at 150 mm, θ_true = 30°: **the full-circle |sin| fit** (diagnosed 2026-12-13, interactive 2137635). Fixed by `fnd_parab_disc_t20`, rerun 2026-12-13 (job 2141507; centroid_disc 8000/8000 and fnd_sine_disc_t20 8000/8000 reproduced): paired offset vs the centroid −0.04 to −0.26° at N ≥ 230 (was −0.74 to −0.92°); σ 1–7% wider than the |sin| fit, RMSE 1.49 vs 1.74° at N = 10⁴. Parabola / cell centroid: 1.10–1.15 at 150 mm, 1.07–1.30 at 50 mm (README issue 14). Figs. 1, 4, 5, S4 redrawn. Swapped into the draft 2026-12-13 via `/paper` (capacity and exposure figures, comparison table FND column, Results text; objective-shapes and smearing PDFs too). Open: whether the cell-hop design section should also use the parabola for FND (paper decision).
+ - [x] Panel labels (A), (B), ... on multi-panel figures: `plot.py` adds them by default (`_panel_labels`, 2026-12-09).
+ - [x] Sliced-W1 slice-count check, continuous readout (`emd_slices`, 2026-12-09): 32 = 180 to 0.1%, 8 within 1.6% (README EMD notes).
+ - [x] The same check on cell-hop readout (`emd_slices_cellhop`, 2026-12-10, job 832404): 8 and 32 projections match 180 within 0.4%, every 95% interval contains 1 (README EMD notes).
+diff --git a/configs/capacity_paper.yaml b/configs/capacity_paper.yaml
+index 17b8bc1..748a256 100644
+--- a/configs/capacity_paper.yaml
++++ b/configs/capacity_paper.yaml
+@@ -54,5 +54,5 @@ plots:
+   # 2026-12-11, like for like: FND reads cell hops at 150/50 mm too (fnd_parab_disc_t20 from capacity_paper_fndcell,
+   # same draws; parabola since 2026-12-13, the |sin| fit is biased on cell hops); at 5 mm every method but the
+   # centroid reads exact displacements, so fnd_sine_t20 stands in there.
+-  - {figure: methods, name: capacity_pitch_cell, methods: [centroid_disc, fnd_parab_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_parab_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_parab_disc_t20: capacity_paper_fndcell}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top, ratio_range: [0.9, 1.6]}
+-  - {figure: exposure_pitch, name: exposure_pitch_cell, methods: [centroid_disc, fnd_parab_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_parab_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_parab_disc_t20: capacity_paper_fndcell}}
++  - {figure: methods, name: capacity_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}, ref: centroid_disc, panels: [sigma, ratio], by_pitch: col, size: [7.0, 4.6], legend: top, ratio_range: [0.9, 1.6]}
++  - {figure: exposure_pitch, name: exposure_pitch_cell, methods: [centroid_disc, fnd_sine_disc_t20, emd_sliced_disc_t20, cnn_disc], fallback: {fnd_sine_disc_t20: fnd_sine_t20, emd_sliced_disc_t20: emd_sliced_t20, cnn_disc: cnn_cont}, sources: {fnd_sine_disc_t20: capacity_paper_fndcell}}
+diff --git a/configs/phase_space_fine.yaml b/configs/phase_space_fine.yaml
+index 5ecdc0a..06e44d9 100644
+--- a/configs/phase_space_fine.yaml
++++ b/configs/phase_space_fine.yaml
+@@ -33,7 +33,11 @@ methods:
+   fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic, min_pitch: 1, max_grid: 450, max_N: 100000}
+   emd_sliced:    {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, device: cuda}
+ plots:
+-  - {figure: phase3d, method: centroid_disc}                               # the paper figure
++  - {figure: phase2d, method: centroid_disc}                               # the paper figure (Fig. 2)
++  - {figure: phase2d, method: emd_sliced, name: phase2d_emd}              # same map for EMD (continuous)
++  - {figure: phase2d, method: fnd_parab, name: phase2d_fnd}               # same map for FND (continuous, parabola; 1-150 mm, N <= 1e5)
++  - {figure: phase2d_multi, methods: [centroid_disc, emd_sliced, fnd_parab], titles: ["centroid (cell)", "EMD (continuous)", "FND (continuous, parabola)"]}  # Fig. 2 candidate, 3 panels
++  - {figure: phase3d, method: centroid_disc}                               # earlier 3-D version of Fig. 2
+   - {figure: phase3d, method: centroid_disc, overlay: emd_sliced, name: phase3d_emd_overlay}
+   - {figure: phase3d, method: centroid_cont, overlay: emd_sliced, name: phase3d_cont_emd}
+   - {figure: phase3d, method: emd_sliced, name: phase3d_emd}
+diff --git a/dirreco/plots.py b/dirreco/plots.py
+index 96b0f2e..6354034 100644
+--- a/dirreco/plots.py
++++ b/dirreco/plots.py
+@@ -53,6 +53,7 @@ def plabel(p):
+ 
+ # Display names for figure text; config keys stay the identifiers in every CSV. Unknown keys
+ # are shown as they are. "cell" = cell-hop readout, "continuous" = exact displacements.
++# "EMD" = sliced W1 template matching (the paper's name, Zev 2026-12-09/13); exact W1 keeps its name.
+ METHOD_LABELS = {
+     "centroid_cont": "centroid (continuous)", "centroid_disc": "centroid (cell)",
+     "fnd_parab": "FND (parabola)", "fnd_sine": r"FND ($|\sin|$ fit)",
+@@ -60,10 +61,10 @@ METHOD_LABELS = {
+     "fnd_sine_disc_t20": r"FND ($|\sin|$ fit, cell, 20$N$ template)",
+     "fnd_parab_disc_t20": r"FND (parabola, cell, 20$N$ template)",
+     "fnd": "FND", "fnd_norm": "FND, normalised", "fnd_w900": "FND, 900 mm grid",
+-    "emd_sliced": r"sliced $W_1$ (continuous, split-half)",
+-    "emd_sliced_t20": r"sliced $W_1$ (continuous, 20$N$ template)",
+-    "emd_sliced_disc": r"sliced $W_1$ (cell, split-half)",
+-    "emd_sliced_disc_t20": r"sliced $W_1$ (cell, 20$N$ template)",
++    "emd_sliced": r"EMD (continuous, split-half)",
++    "emd_sliced_t20": r"EMD (continuous, 20$N$ template)",
++    "emd_sliced_disc": r"EMD (cell, split-half)",
++    "emd_sliced_disc_t20": r"EMD (cell, 20$N$ template)",
+     "emd_exact": r"exact $W_1$ (continuous, split-half)",
+     "emd_exact_disc": r"exact $W_1$ (cell, split-half)",
+     "emd_exact_disc_t20": r"exact $W_1$ (cell, 20$N$ template)",
+@@ -1033,23 +1034,126 @@ def smearing(run, methods=None):
+     return fig
+ 
+ 
+-@figure("phase3d")
+-def phase3d(run, method="centroid_disc", overlay=None):
+-    """3D surface log sigma_theta(dx, N) for one method. `overlay` draws a second method on the
+-    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open."""
++def _pow10_axis(axis, lo, hi, minor=True):
++    """An axis whose data are log10 values: major ticks at the integers labeled 10^n, minor
++    ticks at log10(k 10^n), k = 2..9. Only the labels change, not the data."""
++    n = np.arange(np.floor(lo), np.ceil(hi) + 1)
++    axis.set_major_locator(matplotlib.ticker.FixedLocator(n))
++    axis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: rf"$10^{{{v:.0f}}}$"))
++    if minor:
++        axis.set_minor_locator(matplotlib.ticker.FixedLocator(
++            [np.log10(k) + e for e in n for k in range(2, 10)]))
++
++
++def _phase_grid(run, method):
+     s = run.summary
+     s = s[s["theta_true"] == s["theta_true"].iloc[0]]
++    return (s[s.method == method].pivot_table(index="N", columns="pitch_mm", values="sigma")
++            .dropna(how="all").dropna(axis=1, how="all"))
++
++
++def _phase2d_panel(ax, pv, norm, levels, cmap):
++    """One sigma_theta(dx, N) map on ax from pivot pv (index N, columns pitch): colored cells with
++    edges at the log midpoints, missing points white, labeled contours at `levels` (degrees),
++    10^n axis labels. Contour lines are dark where the colormap is light and white where it is
++    dark, so they stay visible with either orientation of the colormap."""
++    x, y, S = np.log10(pv.columns.values), np.log10(pv.index.values), pv.values
++
++    def edges(c):
++        m = (c[1:] + c[:-1]) / 2
++        return np.r_[2 * c[0] - m[0], m, 2 * c[-1] - m[-1]]
++
++    ax.grid(False)
++    ax.set_facecolor("white")                    # missing grid points show as white cells
++    cm = plt.get_cmap(cmap)
++    mesh = ax.pcolormesh(edges(x), edges(y), np.ma.masked_invalid(S), cmap=cm, norm=norm, shading="flat")
++    lv = [v for v in levels if np.nanmin(S) < v < np.nanmax(S)]
++    if lv:
++        lum = [np.dot(cm(norm(v))[:3], (0.299, 0.587, 0.114)) for v in lv]
++        cols = ["0.1" if L > 0.5 else "w" for L in lum]
++        cs = ax.contour(x, y, np.log10(S), levels=np.log10(lv), colors=cols, linewidths=1.0,
++                        linestyles="solid")
++        ax.clabel(cs, fmt=lambda v: f"{10 ** v:g}°", fontsize=8.5)
++    _pow10_axis(ax.xaxis, *edges(x)[[0, -1]]); _pow10_axis(ax.yaxis, *edges(y)[[0, -1]])
++    ax.set_xlim(edges(x)[[0, -1]]); ax.set_ylim(edges(y)[[0, -1]])
++    return mesh
++
++
++def _phase_colorbar(fig, mesh, ax, levels, color, lo, hi):
++    cb = fig.colorbar(mesh, ax=ax, pad=0.02)
++    if color == "log":
++        cb.set_ticks([v for v in levels if lo <= v <= hi])
++        cb.ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
++        cb.ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
++    cb.set_label(r"$\sigma_\theta$ [deg], log scale" if color == "log" else r"$\sigma_\theta$ [deg]")
++    return cb
++
++
++def _phase_norm(S, color):
++    lo, hi = np.nanmin(S), np.nanmax(S)
++    return (matplotlib.colors.LogNorm(lo, hi) if color == "log" else matplotlib.colors.Normalize(0, hi)), lo, hi
++
++
++@figure("phase2d")
++def phase2d(run, method="centroid_disc", levels=(0.2, 0.5, 1, 2, 5, 10), color="log", cmap="viridis_r",
++            title=True):
++    """Map of sigma_theta(dx, N) for one method (_phase2d_panel). color: "log" (color in log sigma,
++    colorbar labeled in degrees at `levels`) or "linear". cmap: reversed viridis by default, so a
++    smaller (better) sigma is lighter."""
++    pv = _phase_grid(run, method)
++    norm, lo, hi = _phase_norm(pv.values, color)
++    fig, ax = plt.subplots(figsize=(6.4, 4.8))
++    mesh = _phase2d_panel(ax, pv, norm, levels, cmap)
++    ax.set(xlabel=r"pitch $\Delta x$ [mm]", ylabel=r"usable events $N$")
++    _phase_colorbar(fig, mesh, ax, levels, color, lo, hi)
++    if title:
++        ax.set_title(rf"$\sigma_\theta(\Delta x, N)$: {mlabel(method)}")
++    return fig
++
++
++@figure("phase2d_multi")
++def phase2d_multi(run, methods=("centroid_disc", "emd_sliced", "fnd_parab"), titles=None,
++                  levels=(0.2, 0.5, 1, 2, 5, 10, 20), color="log", cmap="viridis_r", sources=None,
++                  size=None):
++    """phase2d for several methods side by side, one panel each, on the union of their
++    (pitch, N) grids and one shared color scale, so equal colors mean equal sigma. Points a method
++    lacks are white. sources: {method: study} takes that method's summary from another study with
++    the same grid (e.g. an FND rerun). titles: panel titles (default: display names)."""
++    from . import results
++    pvs = []
++    for m in methods:
++        r = results.load_run(sources[m]) if sources and m in sources else run
++        pvs.append(_phase_grid(r, m))
++    cols = sorted(set().union(*[p.columns for p in pvs])); idx = sorted(set().union(*[p.index for p in pvs]))
++    pvs = [p.reindex(index=idx, columns=cols) for p in pvs]
++    norm, lo, hi = _phase_norm(np.concatenate([p.values.ravel() for p in pvs]), color)
++    n = len(methods)
++    fig, axs = plt.subplots(1, n, figsize=size or (3.6 * n + 1.0, 3.9), sharey=True, constrained_layout=True)
++    axs = np.atleast_1d(axs)
++    for k, (ax, m, pv) in enumerate(zip(axs, methods, pvs)):
++        mesh = _phase2d_panel(ax, pv, norm, levels, cmap)
++        ax.set_xlabel(r"pitch $\Delta x$ [mm]")
++        ax.set_title(titles[k] if titles else mlabel(m))
++    axs[0].set_ylabel(r"usable events $N$")
++    _phase_colorbar(fig, mesh, list(axs), levels, color, lo, hi)
++    return fig
++
+ 
++@figure("phase3d")
++def phase3d(run, method="centroid_disc", overlay=None):
++    """3D surface log sigma_theta(dx, N) for one method. `overlay` draws a second method on the
++    same (dx, N) grid as a red wireframe; grid points where it was skipped are left open.
++    Axes hold log10 values, labeled 10^n."""
+     def grid(m):
+-        return s[s.method == m].pivot_table(index="N", columns="pitch_mm", values="sigma")
++        return _phase_grid(run, m)
+ 
+-    pv = grid(method).dropna(how="all").dropna(axis=1, how="all")
++    pv = grid(method)
+     X, Y = np.meshgrid(np.log10(pv.columns.values), np.log10(pv.index.values))
+     fig = plt.figure(figsize=(9, 8))
+     ax = fig.add_subplot(111, projection="3d")
+     surf = ax.plot_surface(X, Y, np.log10(pv.values), cmap="viridis", lw=0.5, edgecolors="k",
+                            alpha=0.6 if overlay else 0.9)   # mplot3d does not depth-sort artists
+-    title = rf"$\sigma_\theta(\Delta x, N)$: {method}"
++    title = rf"$\sigma_\theta(\Delta x, N)$: {mlabel(method)}"
+     if overlay:
+         po = grid(overlay).reindex(index=pv.index, columns=pv.columns)
+         ax.plot_wireframe(X, Y, np.log10(po.values), color="tab:red", lw=0.9)
+@@ -1059,10 +1163,15 @@ def phase3d(run, method="centroid_disc", overlay=None):
+         title = rf"$\sigma_\theta(\Delta x, N)$: {method} (surface) vs {overlay} (wireframe)"
+     ax.view_init(elev=24, azim=-215)
+     ax.zaxis.labelpad = 10                       # clear of the z tick labels
+-    ax.set(xlabel=r"$\log_{10}\Delta x$ [mm]", ylabel=r"$\log_{10}N$", zlabel=r"$\log_{10}\sigma_\theta$ [deg]",
+-           title=title)
+-    fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08,
+-                 label=r"$\log_{10}\sigma_\theta$ [deg]")
++    ax.set(xlabel=r"$\Delta x$ [mm]", ylabel=r"$N$", zlabel=r"$\sigma_\theta$ [deg]", title=title)
++    Z = np.log10(pv.values)
++    for axis, v in ((ax.xaxis, X), (ax.yaxis, Y), (ax.zaxis, Z)):
++        lim = (np.nanmin(v), np.nanmax(v))
++        _pow10_axis(axis, *lim, minor=False)        # mplot3d draws no minor ticks
++    ax.set_xlim(X.min(), X.max()); ax.set_ylim(Y.min(), Y.max())
++    ax.set_zlim(np.floor(np.nanmin(Z) * 2) / 2, np.ceil(np.nanmax(Z) * 2) / 2)
++    cb = fig.colorbar(surf, ax=ax, orientation="horizontal", shrink=0.55, pad=0.08, label=r"$\sigma_\theta$ [deg]")
++    _pow10_axis(cb.ax.xaxis, np.nanmin(Z), np.nanmax(Z))
+     return fig

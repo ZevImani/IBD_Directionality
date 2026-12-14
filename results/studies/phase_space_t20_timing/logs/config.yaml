@@ -1,0 +1,86 @@
+name: phase_space_t20
+seed: 17
+sweep:
+  pitch_mm:
+  - 0.5
+  - 1
+  - 2
+  - 3
+  - 5
+  - 10
+  - 15
+  - 25
+  - 50
+  - 75
+  - 100
+  - 150
+  N:
+  - 100
+  - 200
+  - 300
+  - 500
+  - 1000
+  - 2000
+  - 3000
+  - 5000
+  - 10000
+  - 20000
+  - 30000
+  - 50000
+  - 100000
+  K: 2
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_sine_t20:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+    ref_mult: 20
+    min_pitch: 1
+    max_grid: 450
+    max_N: 100000
+  fnd_parab_t20:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+    ref_mult: 20
+    min_pitch: 1
+    max_grid: 450
+    max_N: 100000
+  emd_sliced_t20:
+    type: emd_sliced
+    n_proj: 32
+    scan:
+    - -180
+    - 175
+    - 5
+    zoom:
+    - 5
+    - 1
+    refine: parabolic
+    ref_mult: 20
+    device: cuda
+    max_N: 100000
+plots:
+- figure: phase2d_multi
+  methods:
+  - centroid_disc
+  - emd_sliced_t20
+  - fnd_sine_t20
+  sources:
+    centroid_disc: phase_space_fine
+  titles:
+  - centroid (cell)
+  - EMD (continuous, 20N template)
+  - FND (continuous, |sin| fit, 20N template)

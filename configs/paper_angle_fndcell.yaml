@@ -1,0 +1,28 @@
+# Companion to paper_angle (Paper C §3.3, direction dependence) for the paper's FND: cell-hop
+# readout, 20N template, |sin| fit (parabola on the same loss curves). paper_angle's FND is
+# continuous, parabola, N template, and its continuous rows are flat by construction (same events
+# rotated, equivariant estimators), so it says nothing about the FND of Figs. 3/4. capacity_paper_fndcell
+# showed a direction-dependent shift of that FND at 150 mm (-0.7 to -0.9 deg vs the cell centroid at
+# theta_true = 30, ~0 at 0); this study maps it over the octant 0-45 deg.
+#   python run.py configs/paper_angle_fndcell.yaml --jobs N      (CPU only)
+#
+# Same seed, sweep, same_samples and K as paper_angle, so the measured draws are paper_angle's
+# (centroid_disc here must reproduce paper_angle's bit for bit; paper_angle also draws R = 20N
+# reference events, for emd_sliced_t20). Cell-hop FND from 50 mm up (min_pitch 50), as in
+# capacity_paper_fndcell. No 5 mm: only centroid_disc would run there, and with no 20N method its
+# draws would differ from paper_angle's (R = N instead of 20N).
+# seed 16: paper_angle's, on purpose (paired draws).
+name: paper_angle_fndcell
+seed: 16
+sweep:
+  pitch_mm: [150, 50]
+  N: [300, 3000]
+  theta_true: {start: 0, stop: 45, step: 5}
+  same_samples: true
+  K: 500
+methods:
+  centroid_disc:      {type: centroid, discrete: true}
+  fnd_sine_disc_t20:  {type: fnd, discrete: true, scan: [-180, 179, 1], refine: sine, ref_mult: 20, min_pitch: 50}
+  fnd_parab_disc_t20: {type: fnd, discrete: true, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 50}
+plots:
+  - {figure: angle}                                  # Theta, ratio to centroid_disc and relative bias vs theta_true

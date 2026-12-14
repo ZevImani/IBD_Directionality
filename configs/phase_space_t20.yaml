@@ -1,0 +1,35 @@
+# Paper C Fig. 2 candidate (three panels: centroid, EMD, FND over pitch and N): EMD and FND with the
+# settings of Fig. 3 (capacity_paper): 20N templates, and FND located with the |sin| fit, the
+# refinement used throughout the paper (Zev, 2026-12-13). phase_space_fine has EMD and FND only with
+# a split-half (N-event) template and FND only with the parabola, which put EMD ~1.4x and FND
+# further above the centroid than Fig. 3 shows, so its EMD/FND maps can't sit next to Fig. 3.
+#   python run.py configs/phase_space_t20.yaml --jobs N
+#
+# Same seed, pitches, N and K as phase_space_fine, theta_true = 0 only. The measured draws match
+# phase_space_fine only where no 20N method runs (N = 200k, 500k, and 150 mm above 30k): the engine
+# draws N + R events with R = 20N wherever a 20N method runs. So all three panels come from this run,
+# and its centroid map is an independent repeat of Fig. 2's at N <= 100k.
+# Limits:
+#   - max_N 100k for EMD and FND: the 20N template at N = 200k-500k needs 4-10M events (pool 9.0M)
+#     and most of the cost. The engine also skips a method where N(1 + 20) exceeds the usable pool
+#     (150 mm: 691k usable, so N <= 30k there).
+#   - FND: min_pitch 1, max_grid 450, as in phase_space_fine. fnd_parab_t20 shares fnd_sine_t20's
+#     loss curves, so the refinement comparison comes free.
+#   - Continuous readout for EMD and FND (cell-hop EMD/FND at fine pitch untested in cost). The
+#     centroid panel stays centroid_disc; cell and continuous centroids differ by < 1% below 25 mm.
+# seed 17: phase_space_fine's (identical draws where R = N, see above).
+# Timed 2026-12-13 (K = 2, gpu_test 2314301, MIG 3g.20gb, 4 cores, --jobs 4): see slurm/phase_space_t20.sh.
+name: phase_space_t20
+seed: 17
+sweep:
+  pitch_mm: [0.5, 1, 2, 3, 5, 10, 15, 25, 50, 75, 100, 150]
+  N: [100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 50000, 100000, 200000, 500000]
+  K: 200
+methods:
+  centroid_cont:  {type: centroid, discrete: false}
+  centroid_disc:  {type: centroid, discrete: true}
+  fnd_sine_t20:   {type: fnd, scan: [-180, 179, 1], refine: sine, ref_mult: 20, min_pitch: 1, max_grid: 450, max_N: 100000}
+  fnd_parab_t20:  {type: fnd, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 1, max_grid: 450, max_N: 100000}
+  emd_sliced_t20: {type: emd_sliced, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, ref_mult: 20, device: cuda, max_N: 100000}
+plots:
+  - {figure: phase2d_multi, methods: [centroid_disc, emd_sliced_t20, fnd_sine_t20], titles: ["centroid (cell)", "EMD (continuous, 20N template)", "FND (continuous, |sin| fit, 20N template)"]}

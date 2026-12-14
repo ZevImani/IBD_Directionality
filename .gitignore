@@ -77,3 +77,8 @@ refs/
 # Paper C notes and the /paper skill (Claude memory for the draft), local only
 paper/
 .claude/skills/paper/
+
+# Claude Code working files (instructions, goal tracker, agents, skills, settings), local only
+CLAUDE.md
+ROADMAP.md
+.claude/

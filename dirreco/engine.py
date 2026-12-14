@@ -303,14 +303,19 @@ def git_receipt(logs_dir, stamp):
     return f"git {commit} ({branch}, DIRTY: {len(changed)} tracked file(s) changed outside results/: {files}; {where})"
 
 
-def run(cfg, out_dir, jobs=1, resume=False):
+def run(cfg, out_dir, jobs=1, resume=False, shard=None):
     """Run a resolved config: writes config.yaml and trials.csv (or landscape.csv)
     into out_dir/logs/ and prints timestamped progress, including when and where it ran
     (run.py copies everything printed into logs/run.log). Returns out_dir.
 
     resume=True keeps the grid points already in trials.csv and runs only the rest. Seeds are
     per task (or per sample stream with same_samples), so the result is identical to an
-    uninterrupted run; run.py checks that the config matches the saved one."""
+    uninterrupted run; run.py checks that the config matches the saved one.
+
+    shard=(i, n) runs only every n-th grid point (shard i of n) of the full task list, ordered
+    largest N first so each shard gets a share of the slowest points. Task and sample ids, and so
+    the seeds, are those of the full grid, so the n shards together equal one unsharded run
+    (run.py --merge-shards n joins them)."""
     global _POOL, _REF, _CFG, _METHODS, _AUGS
     out_dir = Path(out_dir)
     (out_dir / "logs").mkdir(parents=True, exist_ok=True)
@@ -345,6 +350,11 @@ def run(cfg, out_dir, jobs=1, resume=False):
         m.check_pool(label, len(_POOL), cfg.get("data"))
     _AUGS = expand_augments(cfg.get("augment"))
     tasks = make_tasks(cfg, len(_AUGS))
+    if shard is not None:
+        i, n = shard
+        tasks = sorted(tasks, key=lambda t: (-t[5], t[0]))[i::n]
+        tasks.sort(key=lambda t: t[0])
+        log(f"Shard {i} of {n}: {len(tasks)} grid points")
     log(f"{len(_POOL):,} events | {len(tasks)} grid points x K={cfg['sweep']['K']} | "
         f"methods: {', '.join(_METHODS)} | jobs={jobs}")
 

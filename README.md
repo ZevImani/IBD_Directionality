@@ -108,7 +108,7 @@ For each grid point (augmentation × pitch × N or n_total × θ_true), the engi
 
 | `type` | What it does |
 |---|---|
-| `centroid` | atan2 of the mean displacement. `discrete: true` uses cell centres (the detector readout) |
+| `centroid` | atan2 of the mean displacement. `discrete: true` uses cell centres (the detector readout). `weight_power: p` (default 1) takes the direction of Σ r_k^p û_k instead, with r the displacement length in that readout: 0.5 = √r weighting, 0 = unit-vector (circular) mean; zero-length cell hops get weight 0 |
 | `fnd` | Template matching with the Frobenius norm of the difference of 2D count histograms (bin = pitch by default; `bin_mm` decouples it). `discrete: true`: histogram of measured cell hops against cloud-in-cell templates |
 | `emd_sliced` | Sliced Wasserstein-1 distance on unbinned points (`n_proj` directions; `reduce: max` for max-sliced). `discrete: true`: cell-hop readout |
 | `emd_exact` | Exact 2D W1 (POT network simplex); `unbalanced: kr` (Kantorovich–Rubinstein) or `partial`. `discrete: true`: cell-hop readout |

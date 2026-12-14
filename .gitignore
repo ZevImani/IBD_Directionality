@@ -82,3 +82,6 @@ paper/
 CLAUDE.md
 ROADMAP.md
 .claude/
+
+# Console copies of interactive timing runs (each study keeps its own logs/run.log), local only
+results/timing_logs/

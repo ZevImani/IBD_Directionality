@@ -521,13 +521,28 @@ def exposure_pitch(run, methods=None, fallback=None, x="n_total", n_boot=1000, s
         return fig
 
 
+def _err_or_band(ax, x, y, lo, hi, band, dup, kw):
+    """Error bars, or (band) a line with a shaded lo..hi band. A second method of the same family
+    and readout (dup) gets a lighter fill with an outlined edge, so overlapping bands stay apart."""
+    if not band:
+        ax.errorbar(x, y, yerr=[y - lo, hi - y], **kw)
+        return
+    c = kw["color"]
+    ax.plot(x, y, color=c, ls=kw["ls"], lw=kw["lw"], label=kw["label"])
+    ax.fill_between(x, lo, hi, color=c, alpha=0.10 if dup else 0.25, lw=0)
+    if dup:
+        for e in (lo, hi):
+            ax.plot(x, e, color=c, ls=":", lw=0.8)
+
+
 @figure("angle")
-def angle(run, methods=None, n_boot=1000):
+def angle(run, methods=None, n_boot=1000, band=None):
     """Orientation dependence: everything vs theta_true, one row per (pitch, N).
     Theta (95% CI); sigma / sigma of the centroid with the same readout (paired 95% CI); and the
     mean residual minus that centroid's, per trial (paired). Since the cell lattice repeats every
     90 deg and is mirror-symmetric, 0-45 deg covers every orientation. If results/crlb/crlb_angle.csv
-    exists (python -m dirreco.fisher --theta ...), the cell-hop and continuous CRLB are drawn too."""
+    exists (python -m dirreco.fisher --theta ...), the cell-hop and continuous CRLB are drawn too.
+    band: shaded 95% bands instead of error bars; default (None) when there are more than 20 angles."""
     import pandas as pd
     from .data import REPO
     t = run.trials
@@ -540,6 +555,8 @@ def angle(run, methods=None, n_boot=1000):
     crlb = pd.read_csv(crlb_path) if crlb_path.exists() else None
     rng = np.random.default_rng(0)
     keys = sorted({(p, N) for p, N in zip(t["pitch_mm"], t["N"])}, key=lambda k: (-k[0], k[1]))
+    if band is None:
+        band = t["theta_true"].nunique() > 20
     fig, axes = plt.subplots(len(keys), 3, figsize=(16, 4.4 * len(keys)), squeeze=False)
     for row, (p, N) in zip(axes, keys):
         tp = t[(t.pitch_mm == p) & (t.N == N)].copy()
@@ -566,13 +583,13 @@ def angle(run, methods=None, n_boot=1000):
             dup = seen.setdefault((fam, ro), m) != m
             kw = dict(color=c, ls=":" if dup else sty["ls"], marker="v" if dup else FAMILY_MARKERS.get(fam, "o"),
                       ms=6, lw=2, mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
-            row[0].errorbar(d["theta"], d["sigma"] * sq, yerr=[(d["sigma"] - d["sigma_lo"]) * sq,
-                            (d["sigma_hi"] - d["sigma"]) * sq], **kw)
+            x = d["theta"].values
+            _err_or_band(row[0], x, d["sigma"].values * sq, d["sigma_lo"].values * sq, d["sigma_hi"].values * sq,
+                         band, dup, kw)
             if fam != "centroid":
-                row[1].errorbar(d["theta"], d["ratio"], yerr=[d["ratio"] - d["ratio_lo"], d["ratio_hi"] - d["ratio"]],
-                                **kw)
-                row[2].errorbar(d["theta"], d["bias"], yerr=1.96 * d["bias_se"],
-                                **kw)
+                _err_or_band(row[1], x, d["ratio"].values, d["ratio_lo"].values, d["ratio_hi"].values, band, dup, kw)
+                b, e = d["bias"].values, 1.96 * d["bias_se"].values
+                _err_or_band(row[2], x, b, b - e, b + e, band, dup, kw)
         if crlb is not None:
             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
             if not cb.empty:   # only over the sampled theta range, so a sub-degree sweep keeps its x axis

@@ -1,0 +1,36 @@
+name: centroid_weight
+seed: 26
+sweep:
+  pitch_mm:
+  - 150
+  - 50
+  - 5
+  - 1
+  N:
+  - 100
+  - 1000
+  - 10000
+  theta_true:
+  - 0
+  - 30
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:
+    type: centroid
+    discrete: false
+  centroid_cont_p05:
+    type: centroid
+    discrete: false
+    weight_power: 0.5
+  centroid_cont_p0:
+    type: centroid
+    discrete: false
+    weight_power: 0
+  centroid_disc:
+    type: centroid
+    discrete: true
+  centroid_disc_p05:
+    type: centroid
+    discrete: true
+    weight_power: 0.5

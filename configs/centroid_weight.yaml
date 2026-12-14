@@ -1,0 +1,22 @@
+# sqrt(r)-weighted centroid (Paper C §2.2): the estimate is the direction of sum_k r_k^p u_k,
+# with r_k the displacement length in the readout in use. p = 1 is the plain centroid, p = 0.5
+# sqrt(r) weighting, p = 0 the unit-vector (circular) mean. All methods see the same draws, so
+# sigma(p)/sigma(p=1) is a paired ratio. The draft's 1.7% (147.1 vs 149.7 deg) is a full-pool
+# moment prediction with no cut; this study measures it after the |r| > pitch/sqrt(2) cut.
+# 1 mm is close to the uncut pool (efficiency 0.9998).
+#   python run.py configs/centroid_weight.yaml --jobs 4      (CPU only)
+# seed 26: unused by any other study.
+name: centroid_weight
+seed: 26
+sweep:
+  pitch_mm: [150, 50, 5, 1]
+  N: [100, 1000, 10000]
+  theta_true: [0, 30]
+  same_samples: true
+  K: 200
+methods:
+  centroid_cont:      {type: centroid, discrete: false}
+  centroid_cont_p05:  {type: centroid, discrete: false, weight_power: 0.5}
+  centroid_cont_p0:   {type: centroid, discrete: false, weight_power: 0}
+  centroid_disc:      {type: centroid, discrete: true}
+  centroid_disc_p05:  {type: centroid, discrete: true, weight_power: 0.5}

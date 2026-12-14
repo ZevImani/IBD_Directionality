@@ -39,3 +39,14 @@ methods:
     min_pitch: 50
 plots:
 - figure: angle
+- figure: angle
+  name: angle_paper
+  N:
+  - 3000
+  panels:
+  - theta
+  - bias
+  size:
+  - 7.0
+  - 4.4
+  legend: top

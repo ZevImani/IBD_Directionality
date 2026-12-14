@@ -536,13 +536,22 @@ def _err_or_band(ax, x, y, lo, hi, band, dup, kw):
 
 
 @figure("angle")
-def angle(run, methods=None, n_boot=1000, band=None):
+def angle(run, methods=None, n_boot=1000, band=None, N=None, panels=("theta", "ratio", "bias"), size=None,
+          legend="panel"):
     """Orientation dependence: everything vs theta_true, one row per (pitch, N).
     Theta (95% CI); sigma / sigma of the centroid with the same readout (paired 95% CI); and the
     mean residual minus that centroid's, per trial (paired). Since the cell lattice repeats every
     90 deg and is mirror-symmetric, 0-45 deg covers every orientation. If results/crlb/crlb_angle.csv
     exists (python -m dirreco.fisher --theta ...), the cell-hop and continuous CRLB are drawn too.
-    band: shaded 95% bands instead of error bars; default (None) when there are more than 20 angles."""
+    band: shaded 95% bands instead of error bars; default (None) when there are more than 20 angles.
+    N: only these event counts (list); panels: which of "theta", "ratio", "bias" to draw, as columns.
+    size: [width, height] in inches, drawn at print size with 8 pt text; legend: "panel" or "top"
+    (one shared legend above the panels). A full-circle sweep gets x ticks at the lattice axes."""
+    with plt.rc_context(_PRINT_RC if size else {}):
+        return _angle(run, methods, n_boot, band, N, panels, size, legend)
+
+
+def _angle(run, methods, n_boot, band, N_keep, panels, size, legend):
     import pandas as pd
     from .data import REPO
     t = run.trials
@@ -555,10 +564,17 @@ def angle(run, methods=None, n_boot=1000, band=None):
     crlb = pd.read_csv(crlb_path) if crlb_path.exists() else None
     rng = np.random.default_rng(0)
     keys = sorted({(p, N) for p, N in zip(t["pitch_mm"], t["N"])}, key=lambda k: (-k[0], k[1]))
+    if N_keep is not None:
+        keys = [k for k in keys if k[1] in set(N_keep)]
     if band is None:
         band = t["theta_true"].nunique() > 20
-    fig, axes = plt.subplots(len(keys), 3, figsize=(16, 4.4 * len(keys)), squeeze=False)
-    for row, (p, N) in zip(axes, keys):
+    panels = list(panels)
+    sc = 0.6 if size else 1.0                    # line scale at print size
+    fig, axes = plt.subplots(len(keys), len(panels), figsize=size or (16 * len(panels) / 3, 4.4 * len(keys)),
+                             squeeze=False, sharex=bool(size))
+    full = t["theta_true"].max() - t["theta_true"].min() > 90
+    for axrow, (p, N) in zip(axes, keys):
+        row = {k: axrow[panels.index(k)] if k in panels else None for k in ("theta", "ratio", "bias")}
         tp = t[(t.pitch_mm == p) & (t.N == N)].copy()
         tp["res"] = wrap(tp["theta_hat"] - tp["theta_true"])
         res = tp.pivot_table(index=["theta_true", "trial"], columns="method", values="res")
@@ -582,36 +598,68 @@ def angle(run, methods=None, n_boot=1000, band=None):
             sty = READOUT_STYLE[ro]
             dup = seen.setdefault((fam, ro), m) != m
             kw = dict(color=c, ls=":" if dup else sty["ls"], marker="v" if dup else FAMILY_MARKERS.get(fam, "o"),
-                      ms=6, lw=2, mfc=sty["mfc"] or c, mew=1.6, capsize=3, label=mlabel(m))
+                      ms=6 * sc, lw=2 * sc, mfc=sty["mfc"] or c, mew=1.6 * sc, capsize=3 * sc, label=mlabel(m))
             x = d["theta"].values
-            _err_or_band(row[0], x, d["sigma"].values * sq, d["sigma_lo"].values * sq, d["sigma_hi"].values * sq,
-                         band, dup, kw)
+            if row["theta"] is not None:
+                _err_or_band(row["theta"], x, d["sigma"].values * sq, d["sigma_lo"].values * sq,
+                             d["sigma_hi"].values * sq, band, dup, kw)
             if fam != "centroid":
-                _err_or_band(row[1], x, d["ratio"].values, d["ratio_lo"].values, d["ratio_hi"].values, band, dup, kw)
-                b, e = d["bias"].values, 1.96 * d["bias_se"].values
-                _err_or_band(row[2], x, b, b - e, b + e, band, dup, kw)
-        if crlb is not None:
+                if row["ratio"] is not None:
+                    _err_or_band(row["ratio"], x, d["ratio"].values, d["ratio_lo"].values, d["ratio_hi"].values,
+                                 band, dup, kw)
+                if row["bias"] is not None:
+                    b, e = d["bias"].values, 1.96 * d["bias_se"].values
+                    _err_or_band(row["bias"], x, b, b - e, b + e, band, dup, kw)
+        if crlb is not None and row["theta"] is not None:
             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
             if not cb.empty:   # only over the sampled theta range, so a sub-degree sweep keeps its x axis
                 x = np.linspace(st["theta"].min(), st["theta"].max(), 400)
                 xo = np.mod(x, 90.0)
                 xo = np.minimum(xo, 90.0 - xo)   # crlb_angle.csv spans the octant 0-45; fold by lattice symmetry
-                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
-                            label="CRLB cell-hop")
-                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
-                            label="CRLB continuous")
-        row[1].axhline(1.0, color="#52514e", lw=1.2)
-        row[2].axhline(0.0, color="#52514e", lw=1.2)
+                row["theta"].plot(x, np.interp(xo, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-",
+                                  lw=1.2 * sc, label="CRLB cell-hop")
+                row["theta"].plot(x, np.interp(xo, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":",
+                                  lw=1.2 * sc, label="CRLB continuous")
         K = int(st["K"].min()) if not st.empty else 0
-        row[0].set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]",
-                   title=f"$\\Delta x = {p:g}$ mm, N = {N:g}, K = {K}")
-        row[1].set(ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of same-readout centroid",
-                   title="ratio to centroid (paired 95% CI)")
-        row[2].set(ylabel="mean residual − centroid's [deg]", title="relative bias (paired 95% CI)")
-        for ax in row:
-            ax.set_xlabel(r"$\theta_{\rm true}$ [deg] (0 = cloud along a lattice axis)")
-            ax.legend(fontsize=8, loc="best")
-    fig.tight_layout()
+        head = f"$\\Delta x = {p:g}$ mm, $N = {N:g}$" + ("" if size else f", K = {K}")
+        if row["theta"] is not None:
+            row["theta"].set(ylabel=r"$\Theta = \sigma_\theta\sqrt{N}$ [deg]", title=head)
+        if row["ratio"] is not None:
+            row["ratio"].axhline(1.0, color="#52514e", lw=1.2 * sc)
+            row["ratio"].set(ylabel=r"$\sigma_\theta$ / $\sigma_\theta$ of same-readout centroid",
+                             title=head if size else "ratio to centroid (paired 95% CI)")
+        if row["bias"] is not None:
+            row["bias"].axhline(0.0, color="#52514e", lw=1.2 * sc)
+            row["bias"].set(ylabel=r"mean $\hat\theta$ − centroid's [deg]" if size else "mean residual − centroid's [deg]",
+                            title=head if size else "relative bias (paired 95% CI)")
+        for ax in axrow:
+            if full:                              # ticks at the lattice axes, minor at the diagonals
+                ax.set_xticks(np.arange(0, 361, 90))
+                ax.set_xticks(np.arange(45, 361, 90), minor=True)
+                ax.grid(True, which="minor", axis="x", ls=":", lw=0.5, alpha=0.6)
+            if legend == "panel":
+                ax.legend(fontsize=8, loc="best")
+    xlab = (r"$\theta_{\rm true}$ [deg]" if size else
+            r"$\theta_{\rm true}$ [deg] (0 = cloud along a lattice axis)")
+    for ax in (axes[-1] if size else axes.ravel()):
+        ax.set_xlabel(xlab)
+    if size and "bias" in panels:                 # print: one bias scale, so the pitches compare at a glance
+        col = axes[:, panels.index("bias")]
+        lo, hi = min(a.get_ylim()[0] for a in col), max(a.get_ylim()[1] for a in col)
+        for a in col:
+            a.set_ylim(lo, hi)
+    if legend == "top":                           # one legend for all panels, above them
+        seen = {}
+        for ax in axes.ravel():
+            for h, lab in zip(*ax.get_legend_handles_labels()):
+                seen.setdefault(lab, h)
+        fig.tight_layout(rect=(0, 0, 1, 0.92))
+        fig.legend(seen.values(), seen.keys(), loc="lower center", bbox_to_anchor=(0.5, 0.92),
+                   ncol=3, frameon=False, handlelength=2.6, columnspacing=1.2)
+    else:
+        fig.tight_layout()
+    if size:
+        fig._panel_fontsize = 9
     return fig
 
 

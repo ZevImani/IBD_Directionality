@@ -27,3 +27,4 @@ methods:
   fnd_parab_disc_t20: {type: fnd, discrete: true, scan: [-180, 179, 1], refine: parabolic, ref_mult: 20, min_pitch: 50}
 plots:
   - {figure: angle}                                  # Theta, ratio to centroid_disc and relative bias vs theta_true
+  - {figure: angle, name: angle_paper, N: [3000], panels: [theta, bias], size: [7.0, 4.4], legend: top}   # Supplementary figure (replaces full360)

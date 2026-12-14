@@ -85,3 +85,6 @@ ROADMAP.md
 
 # Console copies of interactive timing runs (each study keeps its own logs/run.log), local only
 results/timing_logs/
+
+# Per-shard outputs of Slurm array runs; the merged study folder is tracked
+results/studies/*_shard*of*/

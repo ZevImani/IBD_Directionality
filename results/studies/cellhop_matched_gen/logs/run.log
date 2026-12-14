@@ -1,0 +1,28 @@
+[02:40:14] Started 2026-12-14T02:40:14 on holy8a24101.rc.fas.harvard.edu | slurm job 2353826 | python 3.8.12, numpy 1.24.4 | run.py configs/cellhop_matched.yaml --data ldm/samples/e137_ddpm_10M --tag gen --jobs 4
+[02:40:15] git 54945d4b86c47bc0f25b85f8d469fade7c6b87bc (main, clean outside results/)
+[02:40:32] 10,000,000 events, 10,000,000 finite, cohort r_perp <= 225 mm keeps 99.9748% | reference 5,998,482, test 1,999,478 | 21 (pitch, E) tasks x 7 directions x K=50 | methods: centroid_disc, fnd_sine, fnd_parab, emd_sliced | jobs=4
+[02:40:42] (1/21) dx=50 E=10000: H=6 (13x13), eff=0.8170 (10.5s)
+[02:40:49] (2/21) dx=25 E=10000: H=10 (21x21), eff=0.9436 (17.6s)
+[02:40:50] (3/21) dx=75 E=10000: H=4 (9x9), eff=0.6815 (8.2s)
+[02:40:58] (4/21) dx=100 E=10000: H=4 (9x9), eff=0.5680 (8.2s)
+[02:40:58] (5/21) dx=150 E=10000: H=3 (7x7), eff=0.4125 (7.7s)
+[02:41:47] (6/21) dx=10 E=10000: H=24 (49x49), eff=0.9903 (75.5s)
+[02:41:59] (7/21) dx=25 E=1000: H=10 (21x21), eff=0.9436 (11.6s)
+[02:42:03] (8/21) dx=50 E=1000: H=6 (13x13), eff=0.8170 (4.2s)
+[02:42:05] (9/21) dx=75 E=1000: H=4 (9x9), eff=0.6815 (2.2s)
+[02:42:08] (10/21) dx=100 E=1000: H=4 (9x9), eff=0.5680 (2.2s)
+[02:42:10] (11/21) dx=150 E=1000: H=3 (7x7), eff=0.4125 (1.8s)
+[02:42:11] (12/21) dx=10 E=1000: H=24 (49x49), eff=0.9903 (72.5s)
+[02:43:24] (13/21) dx=10 E=100: H=24 (49x49), eff=0.9903 (73.0s)
+[02:43:36] (14/21) dx=25 E=100: H=10 (21x21), eff=0.9436 (11.8s)
+[02:43:39] (15/21) dx=50 E=100: H=6 (13x13), eff=0.8170 (4.0s)
+[02:43:41] (16/21) dx=75 E=100: H=4 (9x9), eff=0.6815 (1.8s)
+[02:43:43] (17/21) dx=100 E=100: H=4 (9x9), eff=0.5680 (1.8s)
+[02:43:44] (18/21) dx=150 E=100: H=3 (7x7), eff=0.4125 (1.2s)
+[02:44:08] (19/21) dx=5 E=10000: H=46 (93x93), eff=0.9975 (216.2s)
+[02:44:22] (20/21) dx=5 E=1000: H=46 (93x93), eff=0.9975 (203.8s)
+[02:45:23] (21/21) dx=5 E=100: H=46 (93x93), eff=0.9975 (193.6s)
+[02:45:23] Finished 2026-12-14T02:45:23, 291.6s -> /n/home11/zimani/emd_paper/results/studies/cellhop_matched_gen/logs/trials.csv
+[plot] /n/home11/zimani/emd_paper/results/studies/cellhop_matched_gen/plots/cellhop.png
+[plot] /n/home11/zimani/emd_paper/results/studies/cellhop_matched_gen/plots/cellhop_pitch.png
+Run directory: /n/home11/zimani/emd_paper/results/studies/cellhop_matched_gen

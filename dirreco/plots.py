@@ -576,10 +576,12 @@ def angle(run, methods=None, n_boot=1000):
         if crlb is not None:
             cb = crlb[crlb.pitch_mm == p].sort_values("theta")
             if not cb.empty:   # only over the sampled theta range, so a sub-degree sweep keeps its x axis
-                x = np.linspace(st["theta"].min(), st["theta"].max(), 100)
-                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
+                x = np.linspace(st["theta"].min(), st["theta"].max(), 400)
+                xo = np.mod(x, 90.0)
+                xo = np.minimum(xo, 90.0 - xo)   # crlb_angle.csv spans the octant 0-45; fold by lattice symmetry
+                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_disc"]), color="#52514e", ls="-", lw=1.2,
                             label="CRLB cell-hop")
-                row[0].plot(x, np.interp(x, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
+                row[0].plot(x, np.interp(xo, cb["theta"], cb["crlb_cont"]), color="#52514e", ls=":", lw=1.2,
                             label="CRLB continuous")
         row[1].axhline(1.0, color="#52514e", lw=1.2)
         row[2].axhline(0.0, color="#52514e", lw=1.2)

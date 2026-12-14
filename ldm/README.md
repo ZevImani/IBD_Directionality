@@ -170,7 +170,7 @@ Changes to the shared library code from upstream and the old proton version:
 - The DDPM loss reduction is shape-agnostic.
 - The missing `ldm.emd_loss` import and the image-EMD loss types are removed.
 
-The proton/electron/LArTPC configs, loaders, scripts, momentum embedder and renoising tests were removed. They are still in `~/latent-diffusion`.
+The proton/electron/LArTPC configs, loaders, scripts, momentum embedder and renoising tests were removed. They are not included here.
 
 `main.py` flags: `--base` config(s), `--logdir` (also the W&B project), `--log_wandb`, `--train`, `--gpus 0,`, `--resume`, `--scale_lr False` (the config's LR is absolute), `--seed`. Any `key.sub=value` argument overrides the config.
 

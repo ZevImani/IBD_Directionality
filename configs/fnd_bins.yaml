@@ -1,4 +1,4 @@
-# FND at fine pitch, diagnosis (README open issue 6). paper_main shows FND's efficiency falling
+# FND at fine pitch, diagnosis (FINDINGS issue 6). paper_main shows FND's efficiency falling
 # with pitch (eta ~ 0.28 at 150 mm down to 0.01 at 1 mm), flat in N. Here the histogram bin is
 # decoupled from the detector pitch (bin_mm) while the event sample (veto cut, N) still follows
 # the pitch, so every variant sees the same K draws. Also tests the two other leads: events

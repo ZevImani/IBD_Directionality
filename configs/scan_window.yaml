@@ -1,4 +1,4 @@
-# Scan-window replay (Max's review 2026-11-29; README issue 12).
+# Scan-window replay (Max's review 2026-11-29; FINDINGS issue 12).
 # Tests whether emd_compare's low-N "advantage over the centroid" comes from its truth-centred
 # +-15 deg search window. Every scan method runs twice on the same samples: _w15 = emd_compare's
 # fixed scan [-15, 15, 1] (definitions copied from results/studies/emd_compare/logs/config.yaml),
@@ -8,7 +8,7 @@
 # differ across angles only by the rotation, and any angle dependence of a _w15 row is the window.
 # The window-clipped centroid (the fair comparator) is computed post hoc from trials.csv by
 # @figure scan_window. GPU: the mmd and Sinkhorn methods use geomloss.
-# Solver equivalence (README issue 11): emd_exact and emd_sinkhorn at full circle on
+# Solver equivalence (FINDINGS issue 11): emd_exact and emd_sinkhorn at full circle on
 # the same samples as emd_sliced_full.
 name: scan_window
 seed: 21

@@ -4,15 +4,15 @@
 #   python run.py configs/paper_main.yaml --jobs 24        (CPU only)
 #   sbatch slurm/paper_main.sh
 #
-# Method choices (decided 2026-11-26 from emd_crlb, README open issue 8):
+# Method choices (decided 2026-11-26 from emd_crlb, FINDINGS issue 8):
 #   - EMD headline: emd_sliced with a 20N template (ref_mult: 20), continuous and cell-hop; it
 #     reaches the CRLB like the centroid. Split-half emd_sliced is the two-sample reference
 #     (eta ~ 1/2). emd_exact is the small-N cross-check (continuous, N <= 1000).
 #   - n_proj 32, as in emd_crlb, so the two runs are the same estimator (36 would be ~2x faster
-#     but a slightly different estimator; README EMD notes).
+#     but a slightly different estimator; FINDINGS.md EMD notes).
 #   - Cell-hop EMD from 50 mm up only: the cell-hop CRLB is resolved by the pool only there.
 #   - FND keeps the full 1-deg circle scan (zoom is validated for emd_sliced only). At 1 and 5 mm
-#     FND has a known sigma floor (README open issue 6); its numbers there are a finding, not a bug.
+#     FND has a known sigma floor (FINDINGS issue 6); its numbers there are a finding, not a bug.
 #   - CNN: not here. It needs data.max_events = 2M (its train/eval holdout), which would cap
 #     every method's pool and skip the 20N template at coarse pitch. It gets its own study once
 #     the 5 and 150 mm models exist (configs/cnn_capacity.yaml).
@@ -37,12 +37,12 @@ methods:
   emd_sliced_disc:     {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50}
   emd_sliced_disc_t20: {type: emd_sliced, discrete: true, n_proj: 32, scan: [-180, 175, 5], zoom: [5, 1], refine: parabolic, min_pitch: 50, ref_mult: 20}
 plots:
-  # FND from paper_main_fnd in every figure (this run's fnd_parab rows predate the tie fix, README issue 6)
+  # FND from paper_main_fnd in every figure (this run's fnd_parab rows predate the tie fix, FINDINGS issue 6)
   - {figure: crlb, name: crlb_th0, theta: 0, sources: {fnd_parab: paper_main_fnd}}
   - {figure: crlb, name: crlb_th30, theta: 30, sources: {fnd_parab: paper_main_fnd}}
   - {figure: capacity, name: capacity_cont, methods: [fnd_parab, emd_sliced, emd_sliced_t20, emd_exact], ref: centroid_cont, sources: {fnd_parab: paper_main_fnd}}
   - {figure: capacity, name: capacity_disc, methods: [fnd_parab, emd_sliced_disc, emd_sliced_disc_t20], ref: centroid_disc, sources: {fnd_parab: paper_main_fnd}}
-  # headline pitch figures; FND from paper_main_fnd (rerun after the tie fix, README issue 6)
+  # headline pitch figures; FND from paper_main_fnd (rerun after the tie fix, FINDINGS issue 6)
   - {figure: pitch, name: pitch_eta, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
   - {figure: pitch, name: pitch_ratio, per: ratio, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}
   - {figure: pitch, name: pitch_exposure, per: exposure, N: [100, 1000, 10000], sources: {fnd_parab: paper_main_fnd}}

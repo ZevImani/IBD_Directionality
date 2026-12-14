@@ -1,4 +1,4 @@
-# FND rerun of paper_main after the tie-aware argmin (2026-11-28, README open issue 6): same
+# FND rerun of paper_main after the tie-aware argmin (2026-11-28, FINDINGS issue 6): same
 # sweep and K, FND plus both centroids only. Supersedes paper_main's fnd_parab rows until
 # paper_main itself is rerun. Draws differ from paper_main (R = N here, 20N there), so FND is
 # paired with the centroids in this study, not with paper_main's EMD rows.

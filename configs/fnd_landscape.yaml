@@ -1,4 +1,4 @@
-# Full-circle FND loss landscapes at fine pitch (README open issue 6): mean and single-trial
+# Full-circle FND loss landscapes at fine pitch (FINDINGS issue 6): mean and single-trial
 # L(phi), and the fraction of trials whose minimum is tied. Companion to fnd_bins.
 #   python run.py configs/fnd_landscape.yaml --jobs 6     (CPU, a few minutes)
 # seed 14: unused by any other study.

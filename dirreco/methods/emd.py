@@ -16,8 +16,7 @@ re-creating the mass, so far tails stop pulling on the fit).
 | emd_sliced_kr  | sliced exact 1D Kantorovich-Rubinstein       | unbalanced (lam)                       |
 | mmd            | energy / gaussian / laplacian kernel (geomloss) | non-OT baselines                    |
 
-Ported from the proton/electron inference project (inference_loop/protoninfer/losses.py,
-paper_plots/compare_losses/unbalanced_sliced/unbalanced_study.py):
+Ported from the losses of a separate proton/electron inference project (not public):
 emd/w1/sinkhorn, uemd, w2 -> emd_sinkhorn; sw -> emd_sliced; suw1 -> emd_sliced_kr;
 exact_w1 / exact_kr -> emd_exact; energy/gmmd/lmmd -> mmd.
 Not ported: sw_mass (with N_meas = N_ref it equals emd_sliced exactly); POT's
@@ -440,7 +439,7 @@ def kr_1d(m, n_half, bin_width):
 
     Viterbi max-plus pass over the 2 * n_half + 1 levels (exact: the constraints have
     integer vertices in units of bin_width). Value only, no traceback; same recursion as
-    _kr_dual_potential in protoninfer/losses.py. m: torch tensor. Returns [R]."""
+    the KR dual potential of the proton project's losses. m: torch tensor. Returns [R]."""
     import torch
     levels = bin_width * torch.arange(-n_half, n_half + 1, dtype=m.dtype, device=m.device)
     V = m[:, :1] * levels

@@ -240,7 +240,7 @@ class FND(ScanMethod):
     """Frobenius norm of the difference of 2D count histograms on the detector grid
     (continuous displacements, re-binned after each rotation). Events that leave the grid
     are dropped. The loss is an integer norm, so at low N or occupancy it is flat over runs of
-    phi; ScanMethod resolves tied minima at their centre (README open issue 6).
+    phi; ScanMethod resolves tied minima at their centre (FINDINGS issue 6).
 
     Diagnostic options (defaults reproduce the plain FND bit for bit):
       bin_mm:    histogram bin width, decoupled from the detector pitch (default: the pitch).

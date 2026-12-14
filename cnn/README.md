@@ -3,7 +3,7 @@
 This folder trains a CNN to estimate the neutrino direction θ from a bulk sample of N IBD events.
 The goal is to reach a given angular resolution σ_θ with as few events as possible, which means
 pushing Θ = σ_θ√N below the centroid's. The model is a ResNet-50 (Zev's modification, with a small stem),
-repurposed from `Proton64_Reco_Model`; the original proton code is still in `~/inference_loop/Proton64_Reco_Model`.
+repurposed from a proton-reconstruction model of a separate, non-public project.
 It is a different network from Max's CoordConv MTCNN, so results here say nothing about that model.
 
 ## Results so far: 50 mm pitch
@@ -40,7 +40,7 @@ CNN's Θ divided by the same-readout centroid's Θ, as the mean (range) over the
 - The rerun (job 64386842) reproduces the first run's centroid rows bit for bit. Its CNN rows
   agree to < 10⁻⁴ in Θ, which is GPU nondeterminism (MIG slice vs full A100). Only FND moved.
 - FND / `centroid_disc` Θ after the tie fix is 1.25–1.61 at 150 mm, 1.77–2.27 at 50 mm and
-  2.9–6.2 at 5 mm, where bin = pitch is too fine (README issue 6).
+  2.9–6.2 at 5 mm, where bin = pitch is too fine (docs/FINDINGS.md issue 6).
 - At 5 mm, N ≤ 100, FND's θ̂ is nearly uniform on the circle (σ ≈ 75–85°). The summary's `bias`
   column there (+43° at N = 30) means little: it is the circular mean of the residuals
   (`dirreco/results.py` `_stats`), which is undefined for near-uniform residuals. The mean of the

@@ -12,7 +12,7 @@
 #
 # History: run 1 (job 1709174, 2026-12-11) had only fnd_sine_disc_t20. 2026-12-13: fnd_parab_disc_t20
 # added, since the full-circle |sin| fit biases the cell-hop FND by -0.85 deg at 150 mm, theta_true = 30
-# (README issue 14); Figs. 4 and 5 now take the parabola.
+# (FINDINGS issue 14); the paper figures use the |sin| fit (fnd_sine_disc_t20) since 2026-12-13.
 #
 # Steps:
 #   1. preflight (~20 s): selftest_emd check 2 (cloud-in-cell templates; quarter-turn templates of the

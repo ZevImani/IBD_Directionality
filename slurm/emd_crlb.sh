@@ -10,7 +10,7 @@
 #     The tail is the N = 1k tasks (emd_exact, 1735-1919 s each). The engine orders tasks by N only, so
 #     with 24 workers 6 of them wait for the N = 3k tasks (542-683 s). Simulating that schedule on the
 #     measured task times gives 40.0 min, matching the run.
-#     The new code only speeds up emd_sliced: 3.5x, and emd_sliced_t20 1.3x (README EMD notes). The model
+#     The new code only speeds up emd_sliced: 3.5x, and emd_sliced_t20 1.3x (FINDINGS.md EMD notes). The model
 #     is 36.7 min on 24 workers; emd_exact is unchanged, so most of the tail stays. Not re-measured,
 #     so the request stays on the measured 40.8 min.
 #     With 30 workers every N >= 1k task starts at once: 32 min modelled, so

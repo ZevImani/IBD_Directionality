@@ -1,0 +1,59 @@
+name: cellhop_offgrid
+kind: cellhop
+seed: 27
+design:
+  cohort_mm: 225
+  split:
+  - 0.6
+  - 0.2
+  - 0.2
+  banks: 2
+  bank_mult: 20
+sweep:
+  pitch_mm:
+  - 150
+  - 100
+  - 75
+  - 50
+  - 25
+  - 10
+  - 5
+  E:
+  - 1000
+  - 10000
+  theta_true:
+  - 20.25
+  - 137.5
+  - -178.5
+  K: 50
+methods:
+  centroid_disc:
+    type: centroid
+    discrete: true
+  fnd_sine:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: sine
+    normalise: true
+  fnd_parab:
+    type: fnd
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+    normalise: true
+  emd_sliced:
+    type: emd_sliced
+    n_proj: 8
+    scan:
+    - -180
+    - 179
+    - 1
+    refine: parabolic
+plots:
+- figure: cellhop_pitch
+  E: 10000

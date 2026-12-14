@@ -1,0 +1,26 @@
+# Off-grid check of the matched incident-count cell-readout comparison (Paper C,
+# "Different-cell selection at matched incident count"): Max's three off-grid true directions,
+# rerun in our pipeline with the |sin| fit for FND. Same design and methods as cellhop_matched;
+# new seed, so the test draws are fresh. Replaces the old parabolic off-grid sentence in the draft.
+#   python run.py configs/cellhop_offgrid.yaml --jobs 4     (CPU, ~2-3 min)
+# seed 27: unused by any other study.
+name: cellhop_offgrid
+kind: cellhop
+seed: 27
+design:
+  cohort_mm: 225
+  split: [0.6, 0.2, 0.2]      # reference / reserve / test
+  banks: 2
+  bank_mult: 20               # bank size = 20 E incident events
+sweep:
+  pitch_mm: [150, 100, 75, 50, 25, 10, 5]
+  E: [1000, 10000]
+  theta_true: [20.25, 137.5, -178.5]
+  K: 50
+methods:
+  centroid_disc: {type: centroid, discrete: true}
+  fnd_sine:      {type: fnd, scan: [-180, 179, 1], refine: sine, normalise: true}
+  fnd_parab:     {type: fnd, scan: [-180, 179, 1], refine: parabolic, normalise: true}
+  emd_sliced:    {type: emd_sliced, n_proj: 8, scan: [-180, 179, 1], refine: parabolic}
+plots:
+  - {figure: cellhop_pitch, E: 10000}

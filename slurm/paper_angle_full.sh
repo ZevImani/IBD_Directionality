@@ -14,12 +14,14 @@
 # K = 500 at 16 workers, assuming 0.40 s per N = 3000 trial (contention a bit above 8 workers') and
 #   0.05 s per N = 300 trial (single-core 0.028 s x 1.8):
 #   72,000 x 0.40 / 16 = 1800 s + 72,000 x 0.05 / 16 = 225 s + ~40 s load/plot -> ~35 min x 1.25 -> 45 min.
-# Memory: unmeasured at 16 workers; paper_angle (more methods) used 7.95 GiB at 15 -> 10G.
+# Memory: modelled before the run; paper_angle (more methods) used 7.95 GiB at 15 -> 10G.
+# MEASURED 2026-12-14 (job 2343998): 38.4 min wall, 9.86 CPU-h (15.4 of 16 cores), MaxRSS 3.25 GiB
+#   -> resized x1.15: 45 min, 4G.
 #SBATCH -J paper_angle_full
 #SBATCH -p sapphire,shared
 #SBATCH -c 16
-#SBATCH --mem=10G
-#SBATCH -t 00:50:00
+#SBATCH --mem=4G
+#SBATCH -t 00:45:00
 #SBATCH -o results/slurm_logs/%x-%j.out
 #SBATCH --mail-type=END,FAIL
 set -eo pipefail          # no -u yet: ~/.bashrc and conda's activate scripts use unset variables

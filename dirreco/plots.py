@@ -1324,7 +1324,7 @@ def landscape(run, methods=None, N=None, trials=0, sources=None, ties=True):
             kt = Lm["trial"].nunique()
             notes = ([f"ties {tied:.0%}"] if ties else []) + ([f"$K = {kt}$"] if kt < kmax else [])
             ax.plot(mu.index, y, marker=mk, ls=ls, color=f"C{i}", ms=4, lw=1.8, markevery=max(1, len(mu) // 36),
-                    label=mlabel(m) + (f" ({', '.join(notes)})" if notes else ""))
+                    label=mlabel(m, short=True) + (f" ({', '.join(notes)})" if notes else ""))
             ax.fill_between(mu.index, y - e, y + e, color=f"C{i}", alpha=0.15)
             for t in sorted(Lm.trial.unique())[:trials]:
                 c = Lm[Lm.trial == t].sort_values("phi")
@@ -1418,7 +1418,7 @@ CELLHOP_STYLE = {"centroid_disc": ("black", "o", "--"), "fnd_sine": ("#eb6834", 
 
 
 CELLHOP_LABELS = {"centroid_disc": "cell centroid", "fnd_sine": r"FND ($|\sin|$ fit)",
-                  "fnd_parab": "FND (parabola)", "emd_sliced": r"sliced $W_1$ (8 projections)"}
+                  "fnd_parab": "FND (parabola)", "emd_sliced": r"EMD (8 projections)"}
 
 
 def _cellhop_rmse(t):
@@ -1452,7 +1452,7 @@ def cellhop(run, pitches=(150, 50, 5), methods=None):
             for b, d in r[(r["pitch_mm"] == p) & (r["method"] == m)].groupby("bank"):
                 d = d.sort_values("N")
                 ax.plot(d["N"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
-        ax.set(xscale="log", yscale="log", title=plabel(p), xlabel="incident events $E$")
+        ax.set(xscale="log", yscale="log", title=plabel(p), xlabel=r"incident events $n_{\mathrm{inc}}$")
     np.atleast_1d(axes)[0].set_ylabel(r"RMSE [deg]")
     fig.legend(handles=_cellhop_handles(methods), loc="lower center", ncol=len(methods) + 2,
                bbox_to_anchor=(0.5, -0.08), fontsize=9)
@@ -1472,7 +1472,7 @@ def cellhop_pitch(run, E=10000, methods=None):
         for b, d in r[r["method"] == m].groupby("bank"):
             d = d.sort_values("pitch_mm")
             ax.plot(d["pitch_mm"], d["rmse"], color=c, marker=mk, ls=ls, mfc="none" if b == 1 else c)
-    ax.set(xscale="log", xlabel=r"pitch $\Delta x$ [mm]", ylabel="RMSE [deg]", title=f"$E = {E:,}$")
+    ax.set(xscale="log", xlabel=r"pitch $\Delta x$ [mm]", ylabel="RMSE [deg]", title=rf"$n_{{\mathrm{{inc}}}} = {E:,}$")
     ax.legend(handles=_cellhop_handles(methods), fontsize=8)
     fig.tight_layout()
     return fig
